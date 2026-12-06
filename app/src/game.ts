@@ -8,13 +8,14 @@ import { Fx } from './core/fx';
 import { Input, type Press } from './core/input';
 import { Rng, clamp, easeOutCubic } from './core/rng';
 import { C, cropMarks, EVENT, F, ruler, text } from './core/theme';
-import { buildReport, type FlickResult, type ReactionResult, type Report, type TrackResult } from './scoring';
+import { buildReport, drillScore, paceLine, type FlickResult, type ReactionResult, type Report, type TrackResult } from './scoring';
 import { Leaderboard, dayKey, type Entry } from './leaderboard';
 import { Reaction } from './stages/reaction';
 import { Flick } from './stages/flick';
 import { Track } from './stages/track';
 import type { Stage, StageCtx } from './stages/types';
 import { Results } from './ui/results';
+import { pills } from './board';
 
 type Phase = 'attract' | 'intro' | 'stage' | 'outro' | 'results';
 
@@ -24,7 +25,7 @@ const STAGES = [
   { key: 'track', title: 'TRACKING', verb: 'Hold click and stay on the strafing target', bpm: 138 }
 ] as const;
 
-export interface GameOpts { seed?: number; fast: boolean; debug: boolean; muted: boolean }
+export interface GameOpts { seed?: number; fast: boolean; debug: boolean; muted: boolean; challenge?: { name: string; score: number } | null }
 
 export class Game {
   private readonly g: CanvasRenderingContext2D;
@@ -56,6 +57,7 @@ export class Game {
   private hiddenAt = 0;
   private introBeat = 0;
   private topT = 0;
+  private pace = { score: 0, line: '' }; // shown under DRILL COMPLETE
 
   constructor(private readonly cv: HTMLCanvasElement, uiRoot: HTMLElement, private readonly opts: GameOpts) {
     this.g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
@@ -160,7 +162,12 @@ export class Game {
 
   private endStage(now: number) {
     const s = this.stage!;
-    this.results[this.si] = s.result() as never;
+    const res = s.result();
+    this.results[this.si] = res as never;
+    // pace marker: this drill's score against today's best on this machine's board
+    const score = drillScore(s.id, res as never);
+    const today = this.board.list().map((e) => (s.id === 'reaction' ? e.reaction : s.id === 'flick' ? e.flick : e.track));
+    this.pace = { score, line: paceLine(score, today) };
     this.stage = null;
     this.sfx.beam(false, 0);
     this.sfx.stageClear();
@@ -177,7 +184,7 @@ export class Game {
     this.sfx.setPulse(0);
     this.sfx.reveal();
     this.setPhase('results');
-    this.ui.show(this.report, this.entry, this.opts.fast ? 4000 : 45000);
+    this.ui.show(this.report, this.entry, this.opts.fast ? 4000 : 45000, this.opts.challenge ?? null);
   }
 
   toAttract() {
@@ -262,7 +269,7 @@ export class Game {
       }
       case 'stage': this.stage!.update(now, dt); if (this.stage!.done) this.endStage(now); break;
       case 'outro':
-        if (el > (fast ? 150 : 900)) {
+        if (el > (fast ? 150 : 1300)) {
           this.si++;
           if (this.si >= STAGES.length) this.finish();
           else { this.sfx.setPulse(STAGES[this.si].bpm); this.setPhase('intro', now); }
@@ -363,7 +370,11 @@ export class Game {
     g.fillStyle = C.volt;
     g.fillRect(x, 470 * u, 520 * u, 84 * u);
     text(g, 'CLICK ANYWHERE TO START', x + 260 * u, 526 * u, { size: 38 * u, weight: 800, color: C.ink, align: 'center', track: 3 * tk, alpha: 0.7 + 0.3 * pulse });
-    text(g, 'Mouse only · no tutorial needed', x, 600 * u, { size: 22 * u, family: F.mono, weight: 400, color: C.dim });
+    if (this.opts.challenge) { // opened from a friend's challenge link
+      const c = this.opts.challenge;
+      text(g, `CHALLENGE · BEAT ${c.name ? c.name + "'S " : ''}${c.score}`, x, 446 * u, { size: 30 * u, weight: 800, color: C.flare, track: 4 * tk });
+    }
+    text(g, this.trackpad ? 'Trackpad mode · no click needed for tracking' : 'Mouse only · no tutorial needed', x, 600 * u, { size: 22 * u, family: F.mono, weight: 400, color: C.dim });
 
     // today's board
     const bx = x, by = h - 250 * u;
@@ -373,7 +384,7 @@ export class Game {
       const yy = by + (44 + i * 36) * u;
       text(g, `${i + 1}`, bx, yy, { size: 26 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.dim });
       const nw = text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 * tk });
-      if (e.flags?.length) text(g, e.flags.join(' '), bx + 44 * u + nw + 6 * u, yy - 10 * u, { size: 13 * u, family: F.mono, weight: 600, color: C.dim });
+      if (e.flags?.length) pills(g, e.flags, bx + 44 * u + nw + 8 * u, yy, 20 * u, u);
       text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 * tk });
       text(g, String(e.overall), bx + 520 * u, yy, { size: 28 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.chalk, align: 'right' });
     });
@@ -437,7 +448,12 @@ export class Game {
   private drawOutro(g: CanvasRenderingContext2D, now: number) {
     const u = this.unit;
     const k = easeOutCubic(clamp((now - this.phaseT) / 250));
-    text(g, 'DRILL COMPLETE', this.w / 2, this.h / 2 + 20 * u, { size: 90 * u * (0.9 + 0.1 * k), weight: 800, color: C.volt, align: 'center', track: 6, alpha: k });
+    text(g, 'DRILL COMPLETE', this.w / 2, this.h / 2 - 20 * u, { size: 90 * u * (0.9 + 0.1 * k), weight: 800, color: C.volt, align: 'center', track: 6, alpha: k });
+    if (this.pace.line) {
+      const k2 = easeOutCubic(clamp((now - this.phaseT - 150) / 250));
+      text(g, `${STAGES[this.si].title} ${this.pace.score}`, this.w / 2, this.h / 2 + 56 * u, { size: 52 * u, family: F.mono, weight: 700, color: C.chalk, align: 'center', alpha: k2 });
+      text(g, this.pace.line, this.w / 2, this.h / 2 + 108 * u, { size: 30 * u, weight: 800, color: this.pace.line.startsWith('TODAY') ? C.dim : C.ice, align: 'center', track: 5, alpha: k2 });
+    }
   }
 
   private drawHud(g: CanvasRenderingContext2D) {

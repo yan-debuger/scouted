@@ -28,6 +28,12 @@ SCOUTED is a 60-second, mouse-only "combine" for an esports event booth. A playe
 - **The last third is harder:** from second 9.3 on, strafe speed climbs up to 60 % above the base curve, direction changes come up to 55 % sooner with snappier reversals, and a faster vertical jink is added. Without it, good players sat at 96–97 % on target and the drill stopped separating them (see `docs/playtest-sim.md`).
 - **Metric:** share of the whole drill spent *firing and on target*. Not holding the button counts as off target, which is how a real spray works. Whenever the button is not held, the screen says "HOLD CLICK ON TARGET / NOT FIRING", and the leaderboard entry records the share of the drill the button was held, so a missed hold can be told apart from a missed aim.
 
+### Between drills: today's pace
+After each drill the screen shows that drill's sub-score and either today's best for it on this machine ("TODAY'S BEST 79"), "NEW #1 TODAY", or, on the day's first run, "YOU SET TODAY'S PACE". There is no live ghost.
+
+### Challenge a friend
+The phone card page has a CHALLENGE A FRIEND button (the phone's share sheet, or copy the link). The link carries only the initials and the overall score (`?vs=ABC-82`). Opening it shows "CHALLENGE · BEAT ABC'S 82" on the start screen and, on the card screen, whether the run beat it. Nothing is stored and it never touches the booth board.
+
 ### Marks: W and TP
 - **W (windowed):** the run was played in a window smaller than the screen (not fullscreen, not a kiosk window). Small windows shorten flicks and keep a minimum target size, so their scores are not directly comparable.
 - **TP (TRACKPAD MODE):** a switch on the start screen, off by default. Targets are 25 % larger and the tracking drill fires on its own, so no click has to be held while moving. An idle card screen (the player walked away) switches it back off.
@@ -53,7 +59,7 @@ Each drill maps to a 0–100 sub-score with a clamped curve (linear for reaction
 |---|---|---|---|
 | Reaction | median 400 ms | median 160 ms | −6 per false start, −8 per decoy hit |
 | Flick | — | — | 55 % speed (950 ms → 0, 320 ms → 1) + 45 % accuracy, +up to 5 for precision |
-| Tracking | 15 % on target | 100 % on target | steeper at the top: 55 % → 33, 85 % → 68. On-target time bunches up among skilled players, so the same gain in skill moves the percentage less there. Monotonic everywhere |
+| Tracking | 15 % on target | 100 % on target | steeper at the top: 55 % → 34, 85 % → 70. On-target time bunches up among skilled players, so the same gain in skill moves the percentage less there. Monotonic everywhere |
 
 **Overall** = 30 % reaction + 40 % flick + 30 % tracking. Flick weighs most because it combines speed and accuracy, the most "pro" of the three.
 

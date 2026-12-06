@@ -78,9 +78,17 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   const ox = 690, oy = 160;
   g.fillStyle = C.paperInk; g.fillRect(ox, oy, W - P - ox, 330);
   text(g, 'OVERALL', ox + 30, oy + 52, { size: 26, weight: 700, color: '#9aa6b5', track: 6 });
-  // W / TP marks: the run still counts, the card just says how it was played.
-  const marks = (m.flags ?? []).map((f) => FLAG_WORDS[f]).filter(Boolean);
-  if (marks.length) text(g, marks.join(' · '), ox + 30, oy + 82, { size: 18, family: MONO, weight: 600, color: C.volt });
+  // W / TP marks as pills just above the overall block: the run still counts, the card just says how it was played.
+  let mx = W - P;
+  for (const f of [...(m.flags ?? [])].reverse()) {
+    const word = FLAG_WORDS[f]; if (!word) continue;
+    g.font = font(24, 800);
+    const pw = g.measureText(word).width + 2 * 12 + word.length * 2;
+    mx -= pw;
+    g.fillStyle = C.paperInk; g.fillRect(mx, oy - 42, pw, 34);
+    text(g, word, mx + 12, oy - 16, { size: 24, weight: 800, color: C.volt, track: 2 });
+    mx -= 8;
+  }
   const shown = Math.round(r.overall * reveal);
   text(g, String(shown), ox + (W - P - ox) / 2, oy + 238, { size: shown >= 100 ? 140 : 190, family: MONO, weight: 700, color: C.volt, align: 'center' });
   text(g, '/ 100', ox + (W - P - ox) / 2, oy + 296, { size: 24, family: MONO, weight: 500, color: '#9aa6b5', align: 'center' });

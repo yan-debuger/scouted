@@ -34,6 +34,7 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
   2. **Flick:** 14 targets spawn far from your crosshair, shrinking and expiring faster as you go.
   3. **Tracking:** hold fire on a target that strafes like a player tapping A/D.
 - **Scouting card:** overall score, tier, projected role (Entry Fragger, Sniper, Anchor, Flex, Rookie) and each drill against a pro baseline labelled illustrative. Sign it with three letters, save it as a PNG, or scan the QR code to open it on your phone. The card lives in the link, so there's no server.
+- **Today's pace and friend challenges:** after each drill the game shows your score next to today's best on that machine. On the phone card page, CHALLENGE A FRIEND shares a link that opens the game with your score as the target, with no backend.
 - **Second-screen leaderboard (`?board=1`):** updates the instant a run ends, shows when the booth is open, and flashes a full-width banner when someone takes #1. One board per day, kept in the browser.
 - **Built for an unattended booth:** it resets itself between players, voids abandoned runs, and runs fully offline after one online load (PWA). Operator hotkeys cover clearing the board, fullscreen and mute.
 - **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC with no staff needed.

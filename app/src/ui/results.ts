@@ -146,11 +146,16 @@ export class Results {
     if (!this.report) return;
     const m = this.meta();
     drawCard(this.card, this.report, m, reveal);
+    const c = this.challenge, who = c ? (c.name ? `${c.name}'s ${c.score}` : `${c.score}`) : '';
+    const vs = c ? (this.report.overall > c.score ? ` · you beat ${who}` : ` · ${who} still stands`) : '';
     this.rankEl.textContent = m.rank ? `#${m.rank} of ${m.players} today` : '';
+    if (vs) { const s = document.createElement('span'); s.className = 'vs'; s.textContent = vs.slice(3); this.rankEl.append(s); }
   }
 
-  show(r: Report, e: Entry, idleMs: number) {
-    this.report = r; this.entry = e; this.idleMs = idleMs;
+  private challenge: { name: string; score: number } | null = null;
+
+  show(r: Report, e: Entry, idleMs: number, challenge: { name: string; score: number } | null = null) {
+    this.report = r; this.entry = e; this.idleMs = idleMs; this.challenge = challenge;
     this.letters = [-1, -1, -1]; this.active = 0;
     this.serial = this.board.list(e.day).length;
     this.slots.forEach((b, i) => { b.textContent = '_'; b.classList.toggle('on', i === 0); });

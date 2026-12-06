@@ -59,11 +59,11 @@ export function flickScore(ms: number, acc: number, precision: number): number {
 }
 
 /**
- * Piecewise-linear and monotonic: 15 % on target → 0, 55 % → 33, 85 % → 68, 100 % → 100.
+ * Piecewise-linear and monotonic: 15 % on target → 0, 55 % → 40, 85 % → 76, 100 % → 100.
  * Steeper at the top because on-target time bunches up among skilled players (simulated playtest, docs/playtest-sim.md):
  * a straight 15→85 % line gave every good player 100 and made almost every card an ANCHOR.
  */
-export const TRACK_CURVE: readonly [number, number][] = [[0.15, 0], [0.55, 33], [0.85, 68], [1, 100]];
+export const TRACK_CURVE: readonly [number, number][] = [[0.15, 0], [0.55, 34], [0.85, 70], [1, 100]];
 export function trackScore(pct: number): number {
   const c = TRACK_CURVE;
   if (pct <= c[0][0]) return 0;
@@ -104,6 +104,32 @@ export function roleFor(reaction: number, flick: number, track: number, overall 
 }
 
 export const WEIGHTS = { reaction: 0.3, flick: 0.4, track: 0.3 };
+
+/** One drill's 0–100 sub-score from its raw result: the same numbers buildReport puts on the card. */
+export function drillScore(id: 'reaction' | 'flick' | 'track', res: ReactionResult | FlickResult | TrackResult): number {
+  if (id === 'reaction') { const r = res as ReactionResult; return Math.round(reactionScore(Math.round(median(r.times)), r.falseStarts, r.decoyHits)); }
+  if (id === 'flick') {
+    const f = res as FlickResult;
+    const hits = f.times.length, attempts = hits + f.misses + f.timeouts;
+    return Math.round(flickScore(Math.round(mean(f.times)), attempts ? hits / attempts : 0, hits ? clamp(1 - mean(f.offsets)) : 0));
+  }
+  const t = res as TrackResult;
+  return Math.round(trackScore(t.total > 0 ? clamp(t.onTarget / t.total) : 0));
+}
+
+/** The line under DRILL COMPLETE: today's best for this drill, or that you just set it. */
+export function paceLine(score: number, todayBest: number[]): string {
+  if (!todayBest.length) return "YOU SET TODAY'S PACE";
+  const best = Math.max(...todayBest);
+  return score > best ? 'NEW #1 TODAY' : `TODAY'S BEST ${best}`;
+}
+
+/** ?vs=ABC-82 from a friend's challenge link: up to 3 letters/digits and a 0–100 score, or null. */
+export function parseChallenge(v: string | null): { name: string; score: number } | null {
+  const m = /^([A-Z0-9]{0,3})-(\d{1,3})$/.exec(v ?? '');
+  if (!m || Number(m[2]) > 100) return null;
+  return { name: m[1], score: Number(m[2]) };
+}
 
 export function buildReport(r: ReactionResult, f: FlickResult, t: TrackResult): Report {
   const reactionMs = Math.round(median(r.times));

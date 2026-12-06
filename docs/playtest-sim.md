@@ -18,13 +18,15 @@ These parameters are our assumptions, loosely based on public reaction-time and 
 
 | Level | 1600×900 overall · tracking | Roles over all 6 runs |
 |---|---|---|
-| casual | 8–13 · 19–22 % | ROOKIE ×6 |
-| average | 33–36 · 56–58 % | SNIPER ×4, ENTRY FRAGGER ×1, FLEX ×1 |
-| good | 65–67 · 83–84 % | FLEX ×4, ANCHOR ×2 (small window) |
-| strong | 79 · 94 % | ANCHOR ×6 |
-| elite | 79–82 · 86–87 % | ENTRY FRAGGER ×3, FLEX ×3 |
+| casual | 8–13 · 16–24 % | ROOKIE ×6 |
+| average | 34–37 · 56–58 % | SNIPER ×3, ANCHOR ×3 |
+| good | 66–68 · 83–84 % | FLEX ×4, ANCHOR ×2 (small window) |
+| strong | 79–80 · 94 % | ANCHOR ×6 |
+| elite | 80–82 · 87 % | ENTRY FRAGGER ×3, FLEX ×3 |
 
-**Role spread, 30 runs:** FLEX 8 · ANCHOR 8 · ROOKIE 6 · SNIPER 4 · ENTRY FRAGGER 4 (before: ANCHOR 24 · ROOKIE 6). Every role now appears. Overall scores dropped about 10 points for good and elite players because tracking no longer hands out 100. Good bots now land in Academy Prospect and elite in Pro Ready. The strong bot tracks better than the elite bot (94 % vs 87 %); that comes from the bot's prediction model, not from the game.
+**Role spread, 30 runs:** ANCHOR 11 · FLEX 7 · ROOKIE 6 · SNIPER 3 · ENTRY FRAGGER 3 (before: ANCHOR 24 · ROOKIE 6). Every role now appears. Overall scores dropped about 10 points for good and elite players because tracking no longer hands out 100. Good bots now land in Academy Prospect and elite in Pro Ready.
+
+**How the final curve was chosen (with Gemini, 2026-12-06).** We agreed on a test before tuning: all five roles must appear and no role may exceed 40 % of the 30 runs. A first cut (55 % → 33, 85 % → 68) passed. A softer one Gemini suggested so that good players score higher (55 % → 40, 85 % → 76) failed: ANCHOR 15 of 30 and no SNIPER. The final curve, 55 % → 34 and 85 % → 70, passes with ANCHOR at 37 %. The strong bot tracks better than the elite bot (94 % vs 87 %); that comes from the bot's prediction model, not from the game.
 
 Reproduce: `PLAYTEST=1 npx playwright test playtest` in `app/`. The per-run rows are written to `app/test-results/playtest-*.md`.
 

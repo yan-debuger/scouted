@@ -18,8 +18,8 @@ describe('scoring curves', () => {
   it('track: clamps at both ends', () => {
     expect(trackScore(0)).toBe(0);
     expect(trackScore(1)).toBe(100);
-    expect(trackScore(0.55)).toBeCloseTo(33, 5);
-    expect(trackScore(0.85)).toBeCloseTo(68, 5);
+    expect(trackScore(0.55)).toBeCloseTo(34, 5);
+    expect(trackScore(0.85)).toBeCloseTo(70, 5);
     let prev = -1; // monotonic everywhere
     for (let p = 0; p <= 1.0001; p += 0.005) { const v = trackScore(p); expect(v).toBeGreaterThanOrEqual(prev); prev = v; }
   });

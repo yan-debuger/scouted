@@ -43,6 +43,7 @@ body:not(.ready) #stage { opacity: 0; }
 .btn:hover { border-color: var(--ice); color: var(--ice); }
 .btn.primary { background: var(--volt); color: var(--ink); border-color: var(--volt); }
 .btn.primary:hover { background: var(--chalk); border-color: var(--chalk); color: var(--ink); }
+.rank .vs { display: block; margin-top: 6px; font: 700 24px "Barlow Condensed", sans-serif; letter-spacing: 2px; color: var(--flare); text-transform: uppercase; }
 .timer { margin: 6px 0 0; color: var(--dim); font: 500 16px "JetBrains Mono", monospace; }
 button:focus-visible, .btn:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
@@ -57,4 +58,5 @@ body.cardview { overflow: auto; }
 body.cardview #ui { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; }
 body.cardview #ui canvas { width: min(100%, 540px); height: auto; }
 body.cardview #ui .btn { width: min(100%, 540px); }
+body.cardview .challenge { margin: 8px 0 0; color: var(--chalk); font: 600 22px "Barlow Condensed", sans-serif; letter-spacing: 1px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .results { animation: none; } .results-card canvas { transform: none; } }

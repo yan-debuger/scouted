@@ -20,6 +20,7 @@ SCOUTED is a mouse-only aim combine built for an esports event booth. Players ru
   2. **Flick**: snap to each target and click it. Targets shrink and expire faster as you go.
   3. **Tracking**: hold click and stay on the strafing target.
 - At the end you get your card. Sign it with three arcade letters (optional), save it as PNG, or scan the QR code to open it on your phone. The QR code shows even when the booth PC is offline: the card is encoded in the link, and the phone opens it over its own data (a local build points the link at the live build).
+- After each drill you see your score for it against today's best on this machine. On your phone's card page, **CHALLENGE A FRIEND** shares a link that opens the game with your score as the target.
 - **On a trackpad?** Switch on **TRACKPAD MODE** (top right of the start screen): targets are 25 % larger and tracking fires without holding the button. Those runs are marked **TP**. Runs played in a window smaller than the screen are marked **W**. Both are only marks: every run is ranked on the same board. An idle card screen switches TRACKPAD MODE back off for the next player.
 
 ## Run locally

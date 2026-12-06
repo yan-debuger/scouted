@@ -3,8 +3,24 @@
  * reads today's board from localStorage, updates instantly over BroadcastChannel,
  * re-checks every few seconds (also catches the midnight rollover to a fresh board).
  */
-import { C, EVENT, F, cropMarks, text } from './core/theme';
+import { C, EVENT, F, cropMarks, font, text } from './core/theme';
 import { Leaderboard, dayKey, type BoardMsg, type Entry } from './leaderboard';
+
+/** W / TP marks as small outlined pills after a name, about three quarters of the name's height. Returns the width used. */
+export function pills(g: CanvasRenderingContext2D, flags: string[], x: number, baseline: number, h: number, u: number): number {
+  let px = x;
+  g.save();
+  g.font = font(h * 0.72, 800);
+  for (const f of flags) {
+    const tw = g.measureText(f).width, pw = tw + h * 0.6;
+    g.fillStyle = C.ink3; g.fillRect(px, baseline - h, pw, h);
+    g.strokeStyle = C.chalk; g.globalAlpha = 0.6; g.lineWidth = 1.5 * u; g.strokeRect(px, baseline - h, pw, h); g.globalAlpha = 1;
+    g.fillStyle = C.chalk; g.textBaseline = 'middle'; g.fillText(f, px + h * 0.3, baseline - h / 2 + h * 0.04);
+    px += pw + 6 * u;
+  }
+  g.restore();
+  return px - x;
+}
 
 export function runBoard(cv: HTMLCanvasElement) {
   const g = cv.getContext('2d', { alpha: false })!;
@@ -101,14 +117,14 @@ export function runBoard(cv: HTMLCanvasElement) {
       const sz = rowH * (i === 0 ? 0.66 : 0.56);
       text(g, String(i + 1), cols[0], y, { size: sz, family: F.mono, weight: 700, color: i < 3 ? C.volt : C.dim });
       const nw = text(g, e.name || '---', cols[1], y, { size: sz * 1.05, weight: 800, color: c, track: 4 });
-      if (e.flags?.length) text(g, e.flags.join(' '), cols[1] + nw + 8 * u, y - sz * 0.45, { size: sz * 0.45, family: F.mono, weight: 700, color: C.chalk, alpha: 0.6 });
+      if (e.flags?.length) pills(g, e.flags, cols[1] + nw + 10 * u, y, sz * 1.05 * 0.75, u);
       text(g, e.role, cols[2], y, { size: sz * 0.8, weight: 700, color: C.chalk, track: 2 });
       text(g, e.reactionMs ? `${e.reactionMs}ms` : '—', cols[3], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, `${Math.round(e.flickAcc * 100)}% ${e.flickMs}ms`, cols[4], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, `${Math.round(e.trackPct * 100)}%`, cols[5], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, String(e.overall), cols[6], y, { size: sz * 1.1, family: F.mono, weight: 800, color: c, align: 'right' });
     });
-    if (top.some((e) => e.flags?.length)) text(g, 'W windowed · TP trackpad mode · marks only, every run counts', w - x, ty + 10 * rowH + 26 * u, { size: 18 * u, family: F.mono, weight: 500, color: C.dim, align: 'right' });
+    if (top.some((e) => e.flags?.length)) text(g, 'W = WINDOWED   TP = TRACKPAD MODE   ·   MARKS ONLY, EVERY RUN COUNTS', x, ty + 10 * rowH + 30 * u, { size: 22 * u, weight: 700, color: C.chalk, alpha: 0.8, track: 3 });
     // NEW #1 takeover: a volt band across the board for a few seconds, so the queue looks up
     const ce = now - crownT;
     const champ = list.find((e) => e.id === crownId);

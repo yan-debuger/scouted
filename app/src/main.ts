@@ -12,6 +12,8 @@ import { Game } from './game';
 import { runBoard } from './board';
 import { decodeCard, drawCard } from './card';
 import { applyTheme, C } from './core/theme';
+import { parseChallenge } from './scoring';
+import { cardBase } from './ui/results';
 
 const q = new URLSearchParams(location.search);
 const cv = document.getElementById('stage') as HTMLCanvasElement;
@@ -50,7 +52,20 @@ async function boot() {
     const a = document.createElement('a');
     a.className = 'btn primary'; a.textContent = 'SAVE IMAGE'; a.download = `scouted-${(data.m.name || 'player').toLowerCase()}.png`;
     c.toBlob((b) => { if (b) a.href = URL.createObjectURL(b); });
-    ui.append(c, a);
+    // Challenge a friend: the link carries only initials and the overall score; it opens the game with a "BEAT ABC'S 82" line.
+    const vs = `${cardBase(location)}?vs=${encodeURIComponent(`${data.m.name.replace(/[^A-Z0-9]/g, '').slice(0, 3)}-${data.r.overall}`)}`;
+    const p = document.createElement('p');
+    p.className = 'challenge'; p.textContent = `Think a friend can beat ${data.r.overall}? Send them the game.`;
+    const ch = document.createElement('button');
+    ch.className = 'btn'; ch.type = 'button'; ch.textContent = 'CHALLENGE A FRIEND';
+    ch.addEventListener('click', async () => {
+      const share = { title: 'SCOUTED', text: `I scored ${data.r.overall} on SCOUTED. Beat it:`, url: vs };
+      try {
+        if (navigator.share) { await navigator.share(share); return; }
+        await navigator.clipboard.writeText(vs); ch.textContent = 'LINK COPIED';
+      } catch { /* share sheet closed */ }
+    });
+    ui.append(c, a, p, ch);
     return;
   }
   if (q.get('board') === '1') {
@@ -62,7 +77,8 @@ async function boot() {
       seed: seed ? Number(seed) : undefined,
       fast: q.get('fast') === '1',
       debug: q.get('debug') === '1',
-      muted: q.get('mute') === '1'
+      muted: q.get('mute') === '1',
+      challenge: parseChallenge(q.get('vs'))
     });
     (window as unknown as { __scouted: unknown }).__scouted = game.hooks();
   }

@@ -64,3 +64,28 @@ describe('tracking difficulty', () => {
     for (let k = 0; k <= 1.0001; k += 0.01) { const v = lateRamp(k); expect(v).toBeGreaterThanOrEqual(prev); prev = v; }
   });
 });
+
+import { drillScore, paceLine, parseChallenge } from '../src/scoring';
+
+describe('pace marker', () => {
+  it('drill scores match the card', () => {
+    const rr = { times: [200, 220, 240, 210, 230], falseStarts: 1, decoyHits: 0 };
+    const fr = { times: [450, 520], offsets: [0.2, 0.4], misses: 1, timeouts: 0, total: 3 };
+    const tr = { onTarget: 9000, total: 14000, held: 14000 };
+    const rep = buildReport(rr, fr, tr);
+    expect([drillScore('reaction', rr), drillScore('flick', fr), drillScore('track', tr)]).toEqual([rep.reaction, rep.flick, rep.track]);
+  });
+  it('says who set the pace', () => {
+    expect(paceLine(50, [])).toBe("YOU SET TODAY'S PACE");
+    expect(paceLine(80, [70, 79])).toBe('NEW #1 TODAY');
+    expect(paceLine(79, [70, 79])).toBe("TODAY'S BEST 79");
+  });
+});
+
+describe('challenge link', () => {
+  it('accepts initials and a 0–100 score only', () => {
+    expect(parseChallenge('ABC-82')).toEqual({ name: 'ABC', score: 82 });
+    expect(parseChallenge('-82')).toEqual({ name: '', score: 82 });
+    for (const bad of [null, '', 'ABCD-82', 'abc-82', 'ABC-101', 'ABC-<b>', 'ABC82']) expect(parseChallenge(bad)).toBeNull();
+  });
+});
