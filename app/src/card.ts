@@ -71,16 +71,18 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   g.fillStyle = C.paperInk; g.fillRect(ox, oy, W - P - ox, 330);
   text(g, 'OVERALL', ox + 30, oy + 52, { size: 22, weight: 700, color: '#9aa6b5', track: 6 });
   const shown = Math.round(r.overall * reveal);
-  text(g, String(shown), ox + (W - P - ox) / 2, oy + 238, { size: 190, family: MONO, weight: 700, color: C.volt, align: 'center' });
+  text(g, String(shown), ox + (W - P - ox) / 2, oy + 238, { size: shown >= 100 ? 140 : 190, family: MONO, weight: 700, color: C.volt, align: 'center' });
   text(g, '/ 100', ox + (W - P - ox) / 2, oy + 296, { size: 24, family: MONO, weight: 500, color: '#9aa6b5', align: 'center' });
 
   // tier stamp
   if (reveal >= 1) {
     g.save();
-    g.translate(ox + 20, oy + 370); g.rotate(-0.07);
-    g.strokeStyle = C.flare; g.lineWidth = 5;
     g.font = font(40, 800); (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '4px';
     const tw = g.measureText(r.tier).width;
+    // keep the stamp on the paper: right-align it to the overall block when the tier name is long
+    const sx = Math.min(ox + 20, W - P - tw - 14);
+    g.translate(sx, oy + 370); g.rotate(-0.07);
+    g.strokeStyle = C.flare; g.lineWidth = 5;
     g.strokeRect(-14, -44, tw + 28, 60);
     g.fillStyle = C.flare; g.fillText(r.tier, 0, 0);
     g.restore();
