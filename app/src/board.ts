@@ -81,9 +81,14 @@ export function runBoard(cv: HTMLCanvasElement) {
         g.globalAlpha = 0.5 + 0.5 * Math.sin((now - highlightT) / 120);
         g.fillStyle = C.ink3; g.fillRect(x - 20 * u, ty + i * rowH, w - 2 * x + 40 * u, rowH - 4 * u);
         g.globalAlpha = 1;
+      } else if (i === 0) { // today's #1: a lit hero row with a volt edge
+        g.fillStyle = 'rgba(232,255,74,0.10)'; g.fillRect(x - 20 * u, ty, w - 2 * x + 40 * u, rowH - 4 * u);
+        g.fillStyle = C.volt; g.fillRect(x - 20 * u, ty, 6 * u, rowH - 4 * u);
+        g.globalAlpha = 0.25 + 0.2 * Math.sin(now / 500); g.strokeStyle = C.volt; g.lineWidth = 2 * u;
+        g.strokeRect(x - 20 * u, ty, w - 2 * x + 40 * u, rowH - 4 * u); g.globalAlpha = 1;
       } else if (i % 2 === 0) { g.fillStyle = C.ink2; g.fillRect(x - 20 * u, ty + i * rowH, w - 2 * x + 40 * u, rowH - 4 * u); }
       const c = i === 0 ? C.volt : C.chalk;
-      const sz = rowH * 0.56;
+      const sz = rowH * (i === 0 ? 0.66 : 0.56);
       text(g, String(i + 1), cols[0], y, { size: sz, family: F.mono, weight: 700, color: i < 3 ? C.volt : C.dim });
       text(g, e.name || '---', cols[1], y, { size: sz * 1.05, weight: 800, color: c, track: 4 });
       text(g, e.role, cols[2], y, { size: sz * 0.8, weight: 700, color: C.chalk, track: 2 });

@@ -330,6 +330,11 @@ export class Game {
     text(g, 'SCOUTED', x - 8 * u, 330 * u, { size: 230 * u, weight: 800, color: C.chalk, track: 4 * tk });
     text(g, 'Sixty seconds. Three drills. Your own pro scouting card.', x, 400 * u, { size: 36 * u, weight: 500, color: C.chalk, alpha: 0.85 });
     const pulse = 0.55 + 0.45 * Math.sin(now / 260);
+    // CTA: a breathing outline that expands off the button, so it reads as "live" from across the booth
+    const ring = (now / 1400) % 1;
+    g.strokeStyle = C.volt; g.lineWidth = 3 * u; g.globalAlpha = 0.6 * (1 - ring);
+    g.strokeRect(x - ring * 22 * u, 470 * u - ring * 22 * u, 520 * u + ring * 44 * u, 84 * u + ring * 44 * u);
+    g.globalAlpha = 1;
     g.fillStyle = C.volt;
     g.fillRect(x, 470 * u, 520 * u, 84 * u);
     text(g, 'CLICK ANYWHERE TO START', x + 260 * u, 526 * u, { size: 38 * u, weight: 800, color: C.ink, align: 'center', track: 3 * tk, alpha: 0.7 + 0.3 * pulse });

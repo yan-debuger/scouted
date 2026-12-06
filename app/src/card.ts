@@ -58,18 +58,18 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
 
   // identity
   const name = m.name || 'PLAYER';
-  text(g, 'PROSPECT', P, 190, { size: 22, weight: 700, color: '#6f6a5f', track: 6 });
+  text(g, 'PROSPECT', P, 190, { size: 26, weight: 700, color: '#4d4a42', track: 6 });
   text(g, name, P - 4, 320, { size: 150, weight: 800, color: C.paperInk, track: 8 });
 
-  text(g, 'PROJECTED ROLE', P, 400, { size: 22, weight: 700, color: '#6f6a5f', track: 6 });
+  text(g, 'PROJECTED ROLE', P, 400, { size: 26, weight: 700, color: '#4d4a42', track: 6 });
   text(g, r.role, P - 2, 470, { size: 76, weight: 800, color: C.paperInk, track: 2 });
-  g.font = font(28, 500); g.fillStyle = '#3c3f45';
+  g.font = font(28, 500); g.fillStyle = '#25282d';
   wrap(g, r.roleLine, P, 515, 560, 34);
 
   // overall block
   const ox = 690, oy = 160;
   g.fillStyle = C.paperInk; g.fillRect(ox, oy, W - P - ox, 330);
-  text(g, 'OVERALL', ox + 30, oy + 52, { size: 22, weight: 700, color: '#9aa6b5', track: 6 });
+  text(g, 'OVERALL', ox + 30, oy + 52, { size: 26, weight: 700, color: '#9aa6b5', track: 6 });
   const shown = Math.round(r.overall * reveal);
   text(g, String(shown), ox + (W - P - ox) / 2, oy + 238, { size: shown >= 100 ? 140 : 190, family: MONO, weight: 700, color: C.volt, align: 'center' });
   text(g, '/ 100', ox + (W - P - ox) / 2, oy + 296, { size: 24, family: MONO, weight: 500, color: '#9aa6b5', align: 'center' });
@@ -96,32 +96,32 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   ];
   let y = 640;
   g.fillStyle = C.paperInk; g.fillRect(P, y - 50, W - 2 * P, 3);
-  text(g, 'COMBINE RESULTS', P, y - 64, { size: 22, weight: 700, color: '#6f6a5f', track: 6 });
-  text(g, '▲ PRO BASELINE*', W - P, y - 64, { size: 20, weight: 700, color: C.flare, align: 'right', track: 3 });
+  text(g, 'COMBINE RESULTS', P, y - 64, { size: 26, weight: 700, color: '#4d4a42', track: 6 });
+  text(g, '▲ PRO BASELINE*', W - P, y - 64, { size: 24, weight: 700, color: C.flare, align: 'right', track: 3 });
   for (const row of rows) {
     text(g, row.label, P, y + 10, { size: 40, weight: 800, color: C.paperInk, track: 3 });
     text(g, row.value, P + 290, y + 10, { size: 40, family: MONO, weight: 600, color: C.paperInk });
     text(g, String(Math.round(row.you * reveal)), W - P, y + 10, { size: 54, family: MONO, weight: 700, color: C.paperInk, align: 'right' });
-    text(g, row.sub, P, y + 46, { size: 21, family: MONO, weight: 400, color: '#5b5a55' });
+    text(g, row.sub, P, y + 48, { size: 25, family: MONO, weight: 500, color: '#2f3136' });
     bar(g, P, y + 76, W - 2 * P - 190, row.you, row.pro, reveal);
-    text(g, row.proV, W - P, y + 92, { size: 18, family: MONO, weight: 500, color: C.flare, align: 'right' });
+    text(g, row.proV, W - P, y + 94, { size: 22, family: MONO, weight: 600, color: C.flare, align: 'right' });
     y += 178;
   }
 
   // scout's note
-  text(g, "SCOUT'S NOTE", P, y - 10, { size: 20, weight: 700, color: '#6f6a5f', track: 5 });
-  text(g, scoutNote(r), P + 190, y - 10, { size: 28, weight: 600, color: C.paperInk });
+  text(g, "SCOUT'S NOTE", P, y - 10, { size: 24, weight: 700, color: '#4d4a42', track: 5 });
+  text(g, scoutNote(r), P + 210, y - 10, { size: 30, weight: 600, color: C.paperInk });
 
   // footer
   const fy = H - 118;
   g.fillStyle = C.paperInk; g.fillRect(P, fy - 22, W - 2 * P - (m.qrUrl ? 170 : 0), 2);
   if (m.rank > 0) text(g, `#${m.rank}`, P, fy + 48, { size: 64, family: MONO, weight: 700, color: C.paperInk });
-  text(g, m.rank > 0 ? `TODAY · OF ${m.players}` : 'PRACTICE RUN', m.rank > 0 ? P + 140 : P, fy + 22, { size: 22, weight: 700, color: '#6f6a5f', track: 4 });
-  text(g, 'BOOTH COMBINE', m.rank > 0 ? P + 140 : P, fy + 50, { size: 22, weight: 700, color: '#6f6a5f', track: 4 });
+  text(g, m.rank > 0 ? `TODAY · OF ${m.players}` : 'PRACTICE RUN', m.rank > 0 ? P + 140 : P, fy + 22, { size: 24, weight: 700, color: '#4d4a42', track: 4 });
+  text(g, 'BOOTH COMBINE', m.rank > 0 ? P + 140 : P, fy + 50, { size: 24, weight: 700, color: '#4d4a42', track: 4 });
   const noteX = m.qrUrl ? W - P - 172 : W - P;
-  text(g, '*Pro baseline values are illustrative,', noteX, fy + 22, { size: 18, family: MONO, weight: 400, color: '#5b5a55', align: 'right' });
-  text(g, 'not real player data.', noteX, fy + 46, { size: 18, family: MONO, weight: 400, color: '#5b5a55', align: 'right' });
-  text(g, 'Inspired by competitive FPS · original art', noteX, fy + 70, { size: 18, family: MONO, weight: 400, color: '#8a8679', align: 'right' });
+  text(g, '*Pro baseline values are illustrative,', noteX, fy + 22, { size: 20, family: MONO, weight: 500, color: '#3c3f45', align: 'right' });
+  text(g, 'not real player data.', noteX, fy + 46, { size: 20, family: MONO, weight: 500, color: '#3c3f45', align: 'right' });
+  text(g, 'Inspired by competitive FPS · original art', noteX, fy + 70, { size: 20, family: MONO, weight: 400, color: '#6f6a5f', align: 'right' });
   if (m.qrUrl) drawQr(g, m.qrUrl, W - P - 150, fy - 40, 150);
 
   cropMarks(g, 18, 130, W - 36, H - 148, 22, '#8a8679');

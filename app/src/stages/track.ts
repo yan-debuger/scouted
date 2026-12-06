@@ -88,13 +88,27 @@ export class Track implements Stage<TrackResult> {
     g.strokeStyle = C.line; g.lineWidth = 1; g.setLineDash([4 * unit, 10 * unit]);
     g.beginPath(); g.moveTo(0, this.y); g.lineTo(w, this.y); g.stroke();
     g.setLineDash([]);
-    // beam
+    // beam: a tapered energy tracer from a muzzle at bottom-center (first-person weapon), bright core when locked
     if (input.down && input.x >= 0) {
-      g.strokeStyle = this.on ? C.ice : C.dim;
-      g.globalAlpha = this.on ? 0.9 : 0.35;
-      g.lineWidth = (this.on ? 5 : 2) * unit;
-      // beam from a muzzle at bottom-center, like a first-person weapon
-      g.beginPath(); g.moveTo(w / 2 + 60 * unit, h + 10); g.lineTo(input.x, input.y); g.stroke();
+      const mx = w / 2 + 60 * unit, my = h + 10;
+      const dx = input.x - mx, dy = input.y - my, len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const w0 = 26 * unit, w1 = (this.on ? 8 : 3) * unit;
+      const grad = g.createLinearGradient(mx, my, input.x, input.y);
+      grad.addColorStop(0, this.on ? 'rgba(95,212,255,0.05)' : 'rgba(93,107,124,0)');
+      grad.addColorStop(1, this.on ? 'rgba(95,212,255,0.6)' : 'rgba(93,107,124,0.35)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(mx + nx * w0, my + ny * w0); g.lineTo(input.x + nx * w1, input.y + ny * w1);
+      g.lineTo(input.x - nx * w1, input.y - ny * w1); g.lineTo(mx - nx * w0, my - ny * w0); g.closePath(); g.fill();
+      const flicker = 0.8 + 0.2 * Math.sin(now / 21);
+      g.strokeStyle = this.on ? C.chalk : C.dim; g.globalAlpha = (this.on ? 0.95 : 0.45) * flicker;
+      g.lineWidth = (this.on ? 2.5 : 1.5) * unit;
+      g.beginPath(); g.moveTo(mx, my); g.lineTo(input.x, input.y); g.stroke();
+      if (this.on) { // impact bloom where the tracer meets the target
+        g.fillStyle = C.ice; g.globalAlpha = 0.35 * flicker;
+        g.beginPath(); g.arc(input.x, input.y, 14 * unit * flicker, 0, Math.PI * 2); g.fill();
+      }
       g.globalAlpha = 1;
     }
     // target: a strafing "player" capsule with a lock ring
@@ -108,6 +122,15 @@ export class Track implements Stage<TrackResult> {
     for (let i = 0; i < 3; i++) {
       const a = spin + i * Math.PI * 2 / 3;
       g.beginPath(); g.arc(this.x, this.y, r + 12 * unit, a, a + 1.2); g.stroke();
+    }
+    if (lock) { // lock-on brackets tighten while the lock holds
+      const k2 = clamp(this.lockStreak / 1200);
+      const br = r + (30 - 12 * k2) * unit, bl = 12 * unit;
+      g.strokeStyle = C.volt; g.lineWidth = 3 * unit;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const cx = this.x + sx * br, cy = this.y + sy * br;
+        g.beginPath(); g.moveTo(cx - sx * bl, cy); g.lineTo(cx, cy); g.lineTo(cx, cy - sy * bl); g.stroke();
+      }
     }
     g.restore();
     // live meter
