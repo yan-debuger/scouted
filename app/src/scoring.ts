@@ -32,7 +32,7 @@ export const PRO_BASELINE = {
   reactionMs: 170,
   flickMs: 430,
   flickAcc: 0.9,
-  trackPct: 0.78,
+  trackPct: 0.92,
   reaction: 0, flick: 0, track: 0 // filled below
 };
 
@@ -58,9 +58,19 @@ export function flickScore(ms: number, acc: number, precision: number): number {
   return clamp((0.55 * speed + 0.45 * acc) * 100 + precision * 5 - 2.5, 0, 100);
 }
 
-/** 15 % on target → 0, 85 % → 100. */
+/**
+ * Piecewise-linear and monotonic: 15 % on target → 0, 55 % → 33, 85 % → 68, 100 % → 100.
+ * Steeper at the top because on-target time bunches up among skilled players (simulated playtest, docs/playtest-sim.md):
+ * a straight 15→85 % line gave every good player 100 and made almost every card an ANCHOR.
+ */
+export const TRACK_CURVE: readonly [number, number][] = [[0.15, 0], [0.55, 33], [0.85, 68], [1, 100]];
 export function trackScore(pct: number): number {
-  return clamp((pct - 0.15) / (0.85 - 0.15)) * 100;
+  const c = TRACK_CURVE;
+  if (pct <= c[0][0]) return 0;
+  for (let i = 1; i < c.length; i++) {
+    if (pct <= c[i][0]) return c[i - 1][1] + (c[i][1] - c[i - 1][1]) * (pct - c[i - 1][0]) / (c[i][0] - c[i - 1][0]);
+  }
+  return 100;
 }
 
 export function tierFor(overall: number): string {

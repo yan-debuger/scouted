@@ -9,6 +9,9 @@ export function lockBroke(wasOn: boolean, on: boolean, down: boolean, streakMs: 
   return wasOn && !on && down && streakMs >= 300 && sinceLastMs >= 400;
 }
 
+/** 0 for the first two thirds of the drill, then rises to 1: the closing third strafes faster and jukes more often. */
+export function lateRamp(k: number): number { return clamp((k - 2 / 3) * 3); }
+
 /**
  * TRACK — hold the mouse button and keep the crosshair on a strafing target.
  * The target strafes left/right (like a player ADAD-ing) with direction changes that get faster,
@@ -49,19 +52,20 @@ export class Track implements Stage<TrackResult> {
     const el = now - this.start;
     const k = clamp(el / this.dur);
     if (el >= this.dur) { this.done = true; sfx.beam(false, 0); return; }
-    const speed = lerp(280, 640, k) * unit;
+    const late = lateRamp(k);
+    const speed = lerp(280, 640, k) * (1 + 0.6 * late) * unit;
     if (now >= this.nextFlip) {
       this.dir = -this.dir;
-      this.nextFlip = now + rng.range(lerp(1000, 380, k), lerp(1500, 700, k));
+      this.nextFlip = now + rng.range(lerp(1000, 380, k), lerp(1500, 700, k)) * (1 - 0.55 * late);
     }
-    // ease toward target velocity: strafes have a little acceleration, like a real player
-    this.vx += (this.dir * speed - this.vx) * clamp(dt * 9);
+    // ease toward target velocity: strafes have a little acceleration, like a real player (snappier jukes late on)
+    this.vx += (this.dir * speed - this.vx) * clamp(dt * (9 + 12 * late));
     this.x += this.vx * dt;
     const r = this.radius(k);
     const mx = 120 * unit + r;
     if (this.x < mx) { this.x = mx; this.dir = 1; }
     if (this.x > w - mx) { this.x = w - mx; this.dir = -1; }
-    this.y = h / 2 + Math.sin(el / 900) * h * 0.16 + Math.sin(el / 370) * h * 0.04 * k;
+    this.y = h / 2 + Math.sin(el / 900) * h * 0.16 + Math.sin(el / 370) * h * 0.04 * k + Math.sin(el / 190) * h * 0.07 * late;
 
     const dms = dt * 1000;
     const wasOn = this.on;
@@ -69,9 +73,11 @@ export class Track implements Stage<TrackResult> {
     this.total += dms;
     // The hit area is a little larger than the drawn disc: the eye judges "on it" by the edge, and a tight edge feels unfair.
     const inside = input.x >= 0 && Math.hypot(input.x - this.x, input.y - this.y) <= r * 1.15;
-    if (input.down) this.held += dms;
-    this.on = input.down && inside;
-    if (lockBroke(wasOn, this.on, input.down, streakMs, now - this.lastLockBroke)) {
+    // TRACKPAD MODE fires on its own: holding a click while moving is the hard part on a trackpad.
+    const firing = this.c.trackpad || input.down;
+    if (firing) this.held += dms;
+    this.on = firing && inside;
+    if (lockBroke(wasOn, this.on, firing, streakMs, now - this.lastLockBroke)) {
       fx.burst(this.x, this.y, 8, C.flare);
       sfx.slip();
       this.lastLockBroke = now;
@@ -82,7 +88,7 @@ export class Track implements Stage<TrackResult> {
       this.sparkAcc += dt;
       while (this.sparkAcc > 0.016) { this.sparkAcc -= 0.016; fx.spark(this.x, this.y, this.lockStreak > 1500 ? C.volt : C.ice); }
     } else this.lockStreak = 0;
-    sfx.beam(input.down, this.on ? clamp(0.4 + this.lockStreak / 3000) : 0);
+    sfx.beam(firing && input.x >= 0, this.on ? clamp(0.4 + this.lockStreak / 3000) : 0);
   }
 
   press(_p: Press) { this.c.sfx.unlock(); }
@@ -102,7 +108,7 @@ export class Track implements Stage<TrackResult> {
     g.beginPath(); g.moveTo(0, this.y); g.lineTo(w, this.y); g.stroke();
     g.setLineDash([]);
     // beam: a tapered energy tracer from a muzzle at bottom-center (first-person weapon), bright core when locked
-    if (input.down && input.x >= 0) {
+    if ((input.down || this.c.trackpad) && input.x >= 0) {
       const mx = w / 2 + 60 * unit, my = h + 10;
       const dx = input.x - mx, dy = input.y - my, len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
@@ -158,7 +164,9 @@ export class Track implements Stage<TrackResult> {
     g.fillStyle = C.ice; g.fillRect(bx, by, bw * pct, 12 * unit);
     text(g, `${Math.round(pct * 100)}% ON TARGET`, w / 2, by - 16 * unit, { size: 34 * unit, family: '"JetBrains Mono", monospace', weight: 600, color: C.chalk, align: 'center' });
     // Shown the whole drill whenever the button is not held, so a player who thinks they are holding sees at once that the game disagrees.
-    if (!input.down) {
+    if (this.c.trackpad) {
+      if (this.total < 2500) text(g, 'TRACKPAD MODE · NO CLICK NEEDED', w / 2, h * 0.27, { size: Math.max(30 * unit, 16), color: C.chalk, align: 'center', track: 4 * unit });
+    } else if (!input.down) {
       text(g, 'HOLD CLICK ON TARGET', w / 2, h * 0.27, { size: Math.max(44 * unit, 20), color: this.total < 2500 ? C.chalk : C.flare, align: 'center', track: 6 * unit, alpha: 0.6 + 0.4 * Math.sin(now / 150) });
       text(g, 'NOT FIRING', w / 2, h * 0.27 + Math.max(36 * unit, 22), { size: Math.max(20 * unit, 13), family: '"JetBrains Mono", monospace', weight: 600, color: C.dim, align: 'center', track: 4 });
     }

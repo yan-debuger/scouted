@@ -1,4 +1,5 @@
-/** Visual identity: "combine report" — chalk on ink, ice signal, flare targets, volt highlights. */
+/** Visual identity: "combine report" — chalk on ink, ice signal, flare targets, volt highlights.
+ * `ice` (primary) and `volt` (accent) can be re-skinned per event from theme.json; see applyTheme. */
 export const C = {
   ink: '#0a0d12',
   ink2: '#111720',
@@ -10,8 +11,30 @@ export const C = {
   flare: '#ff5a36',
   volt: '#e8ff4a',
   paper: '#efeadf',
-  paperInk: '#14171c'
-} as const;
+  paperInk: '#14171c',
+  /** The reaction drill's "turns blue" signal. Never themed: the instruction names the colour. */
+  signal: '#5fd4ff'
+};
+
+/** Event re-skin, loaded from theme.json at boot. Empty strings mean "not set". */
+export const EVENT = { name: '', presentedBy: '' };
+
+export interface ThemeFile { primary?: unknown; accent?: unknown; eventName?: unknown; presentedBy?: unknown }
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const label = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) : '');
+
+/** Applies a theme.json object. Invalid or missing fields keep the default, so a typo can't break the booth. Returns the fields applied. */
+export function applyTheme(t: ThemeFile | null | undefined): string[] {
+  const used: string[] = [];
+  if (!t || typeof t !== 'object') return used;
+  if (typeof t.primary === 'string' && HEX.test(t.primary)) { C.ice = t.primary; used.push('primary'); }
+  if (typeof t.accent === 'string' && HEX.test(t.accent)) { C.volt = t.accent; used.push('accent'); }
+  const n = label(t.eventName), p = label(t.presentedBy);
+  if (n) { EVENT.name = n.toUpperCase(); used.push('eventName'); }
+  if (p) { EVENT.presentedBy = p; used.push('presentedBy'); }
+  return used;
+}
 
 export const F = {
   display: '"Barlow Condensed", "Arial Narrow", sans-serif',

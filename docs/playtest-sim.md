@@ -1,17 +1,34 @@
 # Simulated playtest
 
-Real-time aim can't be playtested by an LLM agent (each browser action takes seconds), so before real people play, SCOUTED is checked with **simulated players**: `app/e2e/playtest.spec.ts` (run with `PLAYTEST=1 npx playwright test playtest`). The bot runs inside the page on `requestAnimationFrame` and sends pointer events, modelling four kinds of player:
+Real-time aim can't be playtested by an LLM agent (each browser action takes seconds), so before real people play, SCOUTED is checked with **simulated players**: `app/e2e/playtest.spec.ts` (run with `PLAYTEST=1 npx playwright test playtest`). The bot runs inside the page on `requestAnimationFrame` and sends pointer events, modelling five levels of player:
 
 | Profile | Reaction | Flick (Fitts' law a + b·log2(D/W+1)) | Endpoint scatter | Tracking lag / prediction | Clicks decoys |
 |---|---|---|---|---|---|
 | casual | 360 ± 60 ms | 230 + 200 ms/bit | 0.55 r | 170 ms / 40 % | 30 % |
 | average | 270 ± 40 ms | 160 + 140 ms/bit | 0.40 r | 120 ms / 65 % | 15 % |
 | good | 220 ± 25 ms | 110 + 100 ms/bit | 0.30 r | 80 ms / 80 % | 6 % |
+| strong | 200 ± 20 ms | 95 + 88 ms/bit | 0.26 r | 65 ms / 85 % | 4 % |
 | elite | 185 ± 15 ms | 80 + 75 ms/bit | 0.22 r | 50 ms / 90 % | 2 % |
 
 These parameters are our assumptions, loosely based on public reaction-time and Fitts'-law figures. The results show whether the curves spread players sensibly. They do **not** show how real people score.
 
-## Results (2026-12-06, after the tracking change below)
+## Round 2 (2026-12-06): harder last third of tracking, steeper tracking curve
+
+30 runs: five levels × three window sizes × two seeds. Before the change every non-casual bot scored 96–97 % on tracking at full size, the tracking sub-score was 100, and **24 of 30 cards said ANCHOR** (the other 6 were ROOKIE). We made the last third of the drill harder (faster strafes, more frequent and snappier direction changes, a vertical jink) and made the tracking score curve steeper at the top (`TRACK_CURVE` in `app/src/scoring.ts`, still monotonic).
+
+| Level | 1600×900 overall · tracking | Roles over all 6 runs |
+|---|---|---|
+| casual | 8–13 · 19–22 % | ROOKIE ×6 |
+| average | 33–36 · 56–58 % | SNIPER ×4, ENTRY FRAGGER ×1, FLEX ×1 |
+| good | 65–67 · 83–84 % | FLEX ×4, ANCHOR ×2 (small window) |
+| strong | 79 · 94 % | ANCHOR ×6 |
+| elite | 79–82 · 86–87 % | ENTRY FRAGGER ×3, FLEX ×3 |
+
+**Role spread, 30 runs:** FLEX 8 · ANCHOR 8 · ROOKIE 6 · SNIPER 4 · ENTRY FRAGGER 4 (before: ANCHOR 24 · ROOKIE 6). Every role now appears. Overall scores dropped about 10 points for good and elite players because tracking no longer hands out 100. Good bots now land in Academy Prospect and elite in Pro Ready. The strong bot tracks better than the elite bot (94 % vs 87 %); that comes from the bot's prediction model, not from the game.
+
+Reproduce: `PLAYTEST=1 npx playwright test playtest` in `app/`. The per-run rows are written to `app/test-results/playtest-*.md`.
+
+## Round 1 results (2026-12-06, after the first tracking change below)
 
 Overall score, two seeds each:
 
@@ -28,5 +45,5 @@ Overall score, two seeds each:
 
 ## Open questions (need real players)
 
-- **Good and elite players still max out tracking** (92–97 %), so their role is almost always Anchor. This may be the bot (its tracking is smooth), or the drill may still be easy at the top. To be decided after real playtests.
+- ~~Good and elite players max out tracking, so almost every role is Anchor.~~ Addressed in round 2 above. Real players may still track worse than the bots, so the curve needs one pass with real people before a live event.
 - **Small windows score higher** (shorter flicks, and targets keep a minimum size so they stay clickable). The booth runs fullscreen, so the board is fair. Scores from small windows are not comparable.

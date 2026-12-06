@@ -29,7 +29,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: 'index.html',
-        cleanupOutdatedCaches: true
+        cleanupOutdatedCaches: true,
+        // theme*.json is edited in place at an event, so it is not precached (a precached copy would never update):
+        // network first, last good copy when offline.
+        runtimeCaching: [{ urlPattern: /theme(-[\w-]+)?\.json$/, handler: 'NetworkFirst', options: { cacheName: 'scouted-theme', networkTimeoutSeconds: 2 } }]
       }
     })
   ]

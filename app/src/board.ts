@@ -3,7 +3,7 @@
  * reads today's board from localStorage, updates instantly over BroadcastChannel,
  * re-checks every few seconds (also catches the midnight rollover to a fresh board).
  */
-import { C, F, cropMarks, text } from './core/theme';
+import { C, EVENT, F, cropMarks, text } from './core/theme';
 import { Leaderboard, dayKey, type BoardMsg, type Entry } from './leaderboard';
 
 export function runBoard(cv: HTMLCanvasElement) {
@@ -47,8 +47,9 @@ export function runBoard(cv: HTMLCanvasElement) {
     g.fillStyle = C.ink; g.fillRect(0, 0, w, h);
     cropMarks(g, 20, 20, w - 40, h - 40, 20 * u);
     const x = 80 * u;
-    text(g, 'SCOUTED', x, 120 * u, { size: 96 * u, weight: 800, color: C.chalk, track: 4 });
-    text(g, `TODAY'S TOP PROSPECTS · ${day}`, x + 4 * u, 166 * u, { size: 26 * u, weight: 700, color: C.ice, track: 5 });
+    const tw = text(g, 'SCOUTED', x, 120 * u, { size: 96 * u, weight: 800, color: C.chalk, track: 4 });
+    if (EVENT.presentedBy) text(g, `PRESENTED BY ${EVENT.presentedBy.toUpperCase()}`, x + tw + 28 * u, 118 * u, { size: 26 * u, weight: 700, color: C.chalk, alpha: 0.7, track: 4 });
+    text(g, `${EVENT.name ? EVENT.name + ' · ' : ''}TODAY'S TOP PROSPECTS · ${day}`, x + 4 * u, 166 * u, { size: 26 * u, weight: 700, color: C.ice, track: 5 });
     const players = list.length;
     text(g, `${players} PLAYER${players === 1 ? '' : 'S'} SCOUTED`, w - x, 120 * u, { size: 34 * u, family: F.mono, weight: 700, color: C.chalk, align: 'right' });
     // status pill: bright when the station is free, so the queue knows to step up
@@ -99,13 +100,15 @@ export function runBoard(cv: HTMLCanvasElement) {
       const c = i === 0 ? C.volt : C.chalk;
       const sz = rowH * (i === 0 ? 0.66 : 0.56);
       text(g, String(i + 1), cols[0], y, { size: sz, family: F.mono, weight: 700, color: i < 3 ? C.volt : C.dim });
-      text(g, e.name || '---', cols[1], y, { size: sz * 1.05, weight: 800, color: c, track: 4 });
+      const nw = text(g, e.name || '---', cols[1], y, { size: sz * 1.05, weight: 800, color: c, track: 4 });
+      if (e.flags?.length) text(g, e.flags.join(' '), cols[1] + nw + 8 * u, y - sz * 0.45, { size: sz * 0.45, family: F.mono, weight: 700, color: C.chalk, alpha: 0.6 });
       text(g, e.role, cols[2], y, { size: sz * 0.8, weight: 700, color: C.chalk, track: 2 });
       text(g, e.reactionMs ? `${e.reactionMs}ms` : '—', cols[3], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, `${Math.round(e.flickAcc * 100)}% ${e.flickMs}ms`, cols[4], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, `${Math.round(e.trackPct * 100)}%`, cols[5], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, String(e.overall), cols[6], y, { size: sz * 1.1, family: F.mono, weight: 800, color: c, align: 'right' });
     });
+    if (top.some((e) => e.flags?.length)) text(g, 'W windowed · TP trackpad mode · marks only, every run counts', w - x, ty + 10 * rowH + 26 * u, { size: 18 * u, family: F.mono, weight: 500, color: C.dim, align: 'right' });
     // NEW #1 takeover: a volt band across the board for a few seconds, so the queue looks up
     const ce = now - crownT;
     const champ = list.find((e) => e.id === crownId);

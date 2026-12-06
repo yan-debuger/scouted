@@ -26,7 +26,7 @@ async function seedBoard(page: Page) {
 test('record demo footage', async ({ browser }) => {
   test.setTimeout(300_000);
   mkdirSync(OUT, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, acceptDownloads: true, recordVideo: { dir: OUT, size: { width: W, height: H } } });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, screen: { width: W, height: H }, acceptDownloads: true, recordVideo: { dir: OUT, size: { width: W, height: H } } });
 
   // Warm-up page (not used in the edit): installs the service worker while online.
   const warm = await ctx.newPage();

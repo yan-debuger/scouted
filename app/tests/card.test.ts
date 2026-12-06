@@ -10,7 +10,7 @@ const r = buildReport(
 
 describe('card QR payload', () => {
   it('round-trips through the URL-safe encoding', () => {
-    const m = { name: 'JB9', rank: 3, players: 41, date: '2026-12-06', serial: 40 };
+    const m = { name: 'JB9', rank: 3, players: 41, date: '2026-12-06', serial: 40, flags: ['W', 'TP'] };
     const s = encodeCard(r, m);
     expect(s).toMatch(/^[A-Za-z0-9_-]+$/);
     const back = decodeCard(s)!;

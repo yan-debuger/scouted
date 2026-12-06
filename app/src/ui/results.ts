@@ -11,7 +11,17 @@ const LIVE_URL = 'https://yan-debuger.github.io/scouted/';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'NAZ', 'SHT', 'PIS', 'POO', 'WTF']);
 
-export interface ResultsHooks { onNext: () => void; onInteract: () => void; onStamp: () => void }
+/**
+ * Where the QR link points. A phone can reach this page only if it is served over https from a public host,
+ * so a local build (npm run preview, a file server, a booth PC on localhost) points at the deployed build instead.
+ * ?qr=live forces the deployed build (demo recordings).
+ */
+export function cardBase(loc: { protocol: string; hostname: string; origin: string; pathname: string }, forceLive = false): string {
+  const local = /^(localhost|127\.|\[?::1\]?$|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(loc.hostname) || loc.hostname.endsWith('.local');
+  return forceLive || loc.protocol !== 'https:' || local ? LIVE_URL : loc.origin + loc.pathname;
+}
+
+export interface ResultsHooks { onNext: (idle?: boolean) => void; onInteract: () => void; onStamp: () => void }
 
 export class Results {
   private readonly root: HTMLElement;
@@ -121,17 +131,15 @@ export class Results {
     const day = this.entry?.day ?? dayKey();
     const list = this.board.list(day);
     const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
-    return `${this.liveQr ? LIVE_URL : location.origin + location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: day, serial: this.serial })}`;
+    return `${cardBase(location, this.liveQr)}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: day, serial: this.serial, flags: this.entry?.flags ?? [] })}`;
   }
 
   private meta(): CardMeta {
     const day = this.entry?.day ?? dayKey();
     const list = this.board.list(day);
     const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
-    // QR only when a phone could actually open it: online and served over https (the deployed build).
-    // ?qr=live (demo recordings made offline on localhost) points the QR at the deployed build instead.
-    const qrUrl = this.liveQr || (navigator.onLine && location.protocol === 'https:') ? this.link() : undefined;
-    return { name: this.name(), rank, players: list.length, date: day, serial: this.serial, qrUrl };
+    // The QR is always shown, Wi-Fi or not: the card lives in the link, and the player's phone opens it on its own data.
+    return { name: this.name(), rank, players: list.length, date: day, serial: this.serial, qrUrl: this.link(), flags: this.entry?.flags ?? [] };
   }
 
   private render(reveal: number) {
@@ -163,7 +171,7 @@ export class Results {
     }
     const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
     this.timerEl.textContent = `Next player in ${left}s`;
-    if (now >= this.deadline) this.hooks.onNext();
+    if (now >= this.deadline) this.hooks.onNext(true);
   }
 
   save() {

@@ -77,10 +77,10 @@ export class Reaction implements Stage<ReactionResult> {
       this.record(ms, performance.now());
       const q = Math.max(0, Math.min(1, (400 - ms) / 240));
       sfx.hit(q);
-      fx.hitFlash(0.5 + q * 0.5, C.ice);
-      fx.burst(p.x, p.y, 30 + Math.round(q * 40), q > 0.6 ? C.volt : C.ice, 700);
+      fx.hitFlash(0.5 + q * 0.5, C.signal);
+      fx.burst(p.x, p.y, 30 + Math.round(q * 40), q > 0.6 ? C.volt : C.signal, 700);
       fx.kick(4 + q * 6);
-      fx.ring(p.x, p.y, 40, q > 0.6 ? C.volt : C.ice);
+      fx.ring(p.x, p.y, 40, q > 0.6 ? C.volt : C.signal);
     } else if (this.s === 'decoy') {
       this.decoyHits++;
       sfx.early();
@@ -115,7 +115,7 @@ export class Reaction implements Stage<ReactionResult> {
     const cx = w / 2, cy = h / 2;
     if (this.s === 'signal') {
       if (this.onset < 0) this.onset = now; // first frame that actually paints the signal
-      g.fillStyle = C.ice; g.fillRect(0, 0, w, h);
+      g.fillStyle = C.signal; g.fillRect(0, 0, w, h);
       text(g, 'CLICK', cx, cy + 50 * unit, { size: 210 * unit, weight: 800, color: C.ink, align: 'center', track: 6 });
       return;
     }
@@ -132,7 +132,7 @@ export class Reaction implements Stage<ReactionResult> {
     glow.addColorStop(0, `rgba(95,212,255,${0.05 + 0.05 * k * breathe})`); glow.addColorStop(1, 'rgba(95,212,255,0)');
     g.fillStyle = glow; g.fillRect(cx - 420 * unit, cy - 420 * unit, 840 * unit, 840 * unit);
     const r = (170 - 50 * k + 6 * breathe) * unit;
-    g.strokeStyle = C.ice; g.globalAlpha = 0.45; g.lineWidth = 3 * unit;
+    g.strokeStyle = C.signal; g.globalAlpha = 0.45; g.lineWidth = 3 * unit;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
     g.globalAlpha = 0.8; g.lineWidth = 3 * unit;
     for (let a = 0; a < 12; a++) { // tick marks, long ones on the axes
@@ -148,7 +148,7 @@ export class Reaction implements Stage<ReactionResult> {
     g.restore();
     if (this.s === 'wait') {
       text(g, 'HOLD STEADY', cx, cy - 4 * unit, { size: 64 * unit, weight: 800, color: C.chalk, align: 'center', track: 8 });
-      text(g, 'CLICK WHEN IT TURNS BLUE', cx, cy + 44 * unit, { size: 28 * unit, weight: 700, color: C.ice, align: 'center', track: 6 });
+      text(g, 'CLICK WHEN IT TURNS BLUE', cx, cy + 44 * unit, { size: 28 * unit, weight: 700, color: C.signal, align: 'center', track: 6 });
     } else if (this.s === 'early') {
       text(g, 'TOO EARLY', cx, cy + 20 * unit, { size: 84 * unit, weight: 800, color: C.flare, align: 'center', track: 4 });
       text(g, '−6 REACTION · WAIT FOR BLUE', cx, cy + 74 * unit, { size: 28 * unit, family: '"JetBrains Mono", monospace', weight: 600, color: C.chalk, align: 'center' });
@@ -160,7 +160,7 @@ export class Reaction implements Stage<ReactionResult> {
     // trial pips: big enough to count from the queue, current one outlined
     for (let i = 0; i < this.trials; i++) {
       const x = cx + (i - (this.trials - 1) / 2) * 52 * unit;
-      g.fillStyle = i < this.times.length ? C.ice : C.ink3;
+      g.fillStyle = i < this.times.length ? C.signal : C.ink3;
       g.fillRect(x - 20 * unit, h - 96 * unit, 40 * unit, 10 * unit);
       if (i === this.times.length) { g.strokeStyle = C.chalk; g.lineWidth = 2 * unit; g.strokeRect(x - 20 * unit, h - 96 * unit, 40 * unit, 10 * unit); }
     }

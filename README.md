@@ -19,7 +19,8 @@ SCOUTED is a mouse-only aim combine built for an esports event booth. Players ru
   1. **Reaction**: click the instant the screen turns blue. Don't click the orange decoys.
   2. **Flick**: snap to each target and click it. Targets shrink and expire faster as you go.
   3. **Tracking**: hold click and stay on the strafing target.
-- At the end you get your card. Sign it with three arcade letters (optional), save it as PNG, or scan the QR code on the deployed build to open it on your phone.
+- At the end you get your card. Sign it with three arcade letters (optional), save it as PNG, or scan the QR code to open it on your phone. The QR code shows even when the booth PC is offline: the card is encoded in the link, and the phone opens it over its own data (a local build points the link at the live build).
+- **On a trackpad?** Switch on **TRACKPAD MODE** (top right of the start screen): targets are 25 % larger and tracking fires without holding the button. Those runs are marked **TP**. Runs played in a window smaller than the screen are marked **W**. Both are only marks: every run is ranked on the same board. An idle card screen switches TRACKPAD MODE back off for the next player.
 
 ## Run locally
 
@@ -42,8 +43,9 @@ URL options: `?board=1` live leaderboard · `?mute=1` · `?debug=1` latency over
 3. **Player screen:** open the game, press `Alt+Shift+F` for fullscreen.
 4. **Second monitor:** press `Alt+Shift+B` to open the live board window (or open `?board=1`), drag it to the second display, double-click for fullscreen. It updates instantly after each run, with no network.
 5. **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC, unattended.
-6. **One machine per board:** the live board syncs windows on the same computer and browser profile (BroadcastChannel + localStorage). Several booth PCs each keep their own board.
-7. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
+6. **Re-skin for your event:** edit `theme.json` in the deployed folder (no rebuild): `primary` and `accent` colours, `eventName` and a `presentedBy` line. They show on the start screen, the card and the board. Invalid values fall back to the defaults, and the reaction signal stays blue. Load the page twice while online so the new theme is cached for offline use. `?theme=name` loads `theme-name.json` instead, to keep several events side by side.
+7. **One machine per board:** the live board syncs windows on the same computer and browser profile (BroadcastChannel + localStorage). Several booth PCs each keep their own board.
+8. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
 
 ### Operator hotkeys
 

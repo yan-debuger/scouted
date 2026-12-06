@@ -12,6 +12,7 @@ export interface StageCtx {
   fx: Fx;
   rng: Rng;
   fast: boolean; // test mode: shorter waits
+  trackpad: boolean; // TRACKPAD MODE: targets 25 % larger (via hit), tracking fires without holding the button
 }
 
 export interface Stage<R> {

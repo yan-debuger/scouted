@@ -7,7 +7,7 @@ import { Sfx } from './core/audio';
 import { Fx } from './core/fx';
 import { Input, type Press } from './core/input';
 import { Rng, clamp, easeOutCubic } from './core/rng';
-import { C, cropMarks, F, ruler, text } from './core/theme';
+import { C, cropMarks, EVENT, F, ruler, text } from './core/theme';
 import { buildReport, type FlickResult, type ReactionResult, type Report, type TrackResult } from './scoring';
 import { Leaderboard, dayKey, type Entry } from './leaderboard';
 import { Reaction } from './stages/reaction';
@@ -68,7 +68,8 @@ export class Game {
     this.input.onUp = (p) => this.stage?.release(p);
     this.input.onMove = () => { this.lastInput = performance.now(); };
     this.ui = new Results(uiRoot, this.board, {
-      onNext: () => this.toAttract(),
+      // An idle timeout means the player walked away: the next one starts with mouse settings.
+      onNext: (idle) => { if (idle) this.setTrackpad(false); this.toAttract(); },
       onInteract: () => this.sfx.ui(),
       onStamp: () => { this.sfx.stamp(); this.fx.kick(5); }
     });
@@ -88,7 +89,10 @@ export class Game {
     this.fsBtn.addEventListener('click', () => { this.sfx.unlock(); this.sfx.ui(); void document.documentElement.requestFullscreen?.(); });
     this.muteBtn.type = 'button'; this.muteBtn.className = 'btn tool';
     this.muteBtn.addEventListener('click', () => { this.sfx.unlock(); this.sfx.setMuted(!this.sfx.muted); this.sfx.ui(); this.updateFsHint(); });
-    this.tools.append(this.muteBtn, this.fsBtn);
+    this.tpBtn.type = 'button'; this.tpBtn.className = 'btn tool';
+    this.tpBtn.setAttribute('aria-pressed', 'false');
+    this.tpBtn.addEventListener('click', () => { this.sfx.unlock(); this.setTrackpad(!this.trackpad); this.sfx.ui(); });
+    this.tools.append(this.tpBtn, this.muteBtn, this.fsBtn);
     document.body.append(this.tools);
     document.addEventListener('fullscreenchange', () => this.updateFsHint());
     this.resize();
@@ -99,6 +103,12 @@ export class Game {
   private readonly tools = document.createElement('div');
   private readonly fsBtn = document.createElement('button');
   private readonly muteBtn = document.createElement('button');
+  private readonly tpBtn = document.createElement('button');
+  /** TRACKPAD MODE (attract-screen switch, off by default): 25 % larger targets, tracking without holding the button. Runs are marked TP. */
+  private trackpad = false;
+  private setTrackpad(on: boolean) { this.trackpad = on; this.updateFsHint(); }
+  /** Fullscreen, or a kiosk/maximized window that covers the whole screen. Anything else is marked W. */
+  private fullView() { return !!document.fullscreenElement || (this.w >= screen.width - 1 && this.h >= screen.height - 1); }
   private updateFsHint() {
     this.tools.hidden = this.phase !== 'attract';
     const small = Math.min(this.w, this.h) < 600;
@@ -106,6 +116,9 @@ export class Game {
     this.fsBtn.textContent = small ? 'SMALL WINDOW · GO FULLSCREEN' : 'FULLSCREEN';
     this.fsBtn.classList.toggle('hot', small);
     this.muteBtn.textContent = this.sfx.muted ? 'SOUND OFF' : 'SOUND ON';
+    this.tpBtn.textContent = this.trackpad ? 'TRACKPAD MODE · ON' : 'TRACKPAD MODE · OFF';
+    this.tpBtn.classList.toggle('hot', this.trackpad);
+    this.tpBtn.setAttribute('aria-pressed', String(this.trackpad));
   }
 
   private refreshTop() { this.top = this.board.list().slice(0, 5); }
@@ -119,7 +132,7 @@ export class Game {
   }
 
   private ctx(): StageCtx {
-    return { w: this.w, h: this.h, unit: this.unit, hit: Math.max(0.75, this.unit), input: this.input, sfx: this.sfx, fx: this.fx, rng: this.rng, fast: this.opts.fast };
+    return { w: this.w, h: this.h, unit: this.unit, hit: Math.max(0.75, this.unit) * (this.trackpad ? 1.25 : 1), input: this.input, sfx: this.sfx, fx: this.fx, rng: this.rng, fast: this.opts.fast, trackpad: this.trackpad };
   }
 
   // ───────── flow ─────────
@@ -157,7 +170,8 @@ export class Game {
   private finish() {
     const [r, f, t] = this.results;
     this.report = buildReport(r!, f!, t!);
-    this.entry = this.board.add(this.report, '', `${this.w}x${this.h}${document.fullscreenElement ? ' fs' : ''}`);
+    const flags = [...(this.fullView() ? [] : ['W']), ...(this.trackpad ? ['TP'] : [])];
+    this.entry = this.board.add(this.report, '', `${this.w}x${this.h}${document.fullscreenElement ? ' fs' : ''}`, flags);
     this.runs++;
     this.refreshTop();
     this.sfx.setPulse(0);
@@ -236,7 +250,7 @@ export class Game {
     const fast = this.opts.fast;
     // Player walked away mid-run: hand the booth back instead of hanging on a half-finished run.
     if ((this.phase === 'stage' || this.phase === 'intro') && now - this.lastInput > (fast ? 60000 : 15000)) {
-      this.toAttract(); this.op('NO INPUT — RUN RESET'); return;
+      this.setTrackpad(false); this.toAttract(); this.op('NO INPUT — RUN RESET'); return;
     }
     switch (this.phase) {
       case 'intro': {
@@ -337,7 +351,7 @@ export class Game {
     g.moveTo(cx, cy - r * 1.6); g.lineTo(cx, cy - r * 0.5); g.moveTo(cx, cy + r * 0.5); g.lineTo(cx, cy + r * 1.6); g.stroke();
     g.restore();
 
-    text(g, 'BOOTH COMBINE · REACTION · FLICK · TRACKING', x, 150 * u, { size: 22 * u, weight: 700, color: C.ice, track: 6 * tk });
+    text(g, `${EVENT.name || 'BOOTH COMBINE'} · REACTION · FLICK · TRACKING`, x, 150 * u, { size: 22 * u, weight: 700, color: C.ice, track: 6 * tk });
     text(g, 'SCOUTED', x - 8 * u, 330 * u, { size: 230 * u, weight: 800, color: C.chalk, track: 4 * tk });
     text(g, 'Sixty seconds. Three drills. Your own pro scouting card.', x, 400 * u, { size: 36 * u, weight: 500, color: C.chalk, alpha: 0.85 });
     const pulse = 0.55 + 0.45 * Math.sin(now / 260);
@@ -358,11 +372,13 @@ export class Game {
     this.top.forEach((e, i) => {
       const yy = by + (44 + i * 36) * u;
       text(g, `${i + 1}`, bx, yy, { size: 26 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.dim });
-      text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 * tk });
+      const nw = text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 * tk });
+      if (e.flags?.length) text(g, e.flags.join(' '), bx + 44 * u + nw + 6 * u, yy - 10 * u, { size: 13 * u, family: F.mono, weight: 600, color: C.dim });
       text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 * tk });
       text(g, String(e.overall), bx + 520 * u, yy, { size: 28 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.chalk, align: 'right' });
     });
     if (this.top.length) this.drawTopPanel(g, this.top[0], now);
+    if (EVENT.presentedBy) text(g, `Presented by ${EVENT.presentedBy}`, w - 60 * u, h - 80 * u, { size: 22 * u, weight: 600, color: C.chalk, align: 'right', alpha: 0.85 });
     text(g, 'Independent fan project · inspired by competitive FPS', w - 60 * u, h - 52 * u, { size: 16 * u, family: F.mono, weight: 400, color: C.dim, align: 'right' });
   }
 
@@ -409,7 +425,8 @@ export class Game {
     g.save(); g.globalAlpha = k;
     text(g, `DRILL ${String(this.si + 1).padStart(2, '0')} / 03`, x, h / 2 - 150 * u, { size: 28 * u, family: F.mono, weight: 600, color: C.ice });
     text(g, s.title, x - 6 * u, h / 2 + 30 * u, { size: 220 * u, weight: 800, color: C.chalk, track: 6 });
-    text(g, s.verb, x, h / 2 + 100 * u, { size: 40 * u, weight: 500, color: C.chalk, alpha: 0.85 });
+    const verb = this.trackpad && s.key === 'track' ? 'Stay on the strafing target. No click needed' : s.verb;
+    text(g, verb, x, h / 2 + 100 * u, { size: 40 * u, weight: 500, color: C.chalk, alpha: 0.85 });
     g.restore();
     // countdown bar
     const p = clamp(el / 1700);
@@ -462,6 +479,7 @@ export class Game {
       report: () => this.report,
       entry: () => this.entry,
       cardLink: () => this.ui.link(),
+      trackpad: (on: boolean) => this.setTrackpad(on),
       start: () => this.start()
     };
   }

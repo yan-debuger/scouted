@@ -1,0 +1,7 @@
+{
+  "_readme": "Event re-skin. Edit this file in the deployed folder; no rebuild needed. primary and accent are #rrggbb colours; eventName and presentedBy are plain text, 40 characters at most, and empty means not shown. Invalid values fall back to the defaults. Do not add logos or trademarks you have no rights to.",
+  "primary": "#5fd4ff",
+  "accent": "#e8ff4a",
+  "eventName": "",
+  "presentedBy": ""
+}

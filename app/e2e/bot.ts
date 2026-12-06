@@ -9,6 +9,7 @@ export const PROFILES: Profile[] = [
   { name: 'casual', predict: 0.4, rt: 360, rtSd: 60, a: 230, b: 200, noise: 0.55, lag: 170, trackNoise: 0.6, decoyP: 0.3 },
   { name: 'average', predict: 0.65, rt: 270, rtSd: 40, a: 160, b: 140, noise: 0.4, lag: 120, trackNoise: 0.45, decoyP: 0.15 },
   { name: 'good', predict: 0.8, rt: 220, rtSd: 25, a: 110, b: 100, noise: 0.3, lag: 80, trackNoise: 0.35, decoyP: 0.06 },
+  { name: 'strong', predict: 0.85, rt: 200, rtSd: 20, a: 95, b: 88, noise: 0.26, lag: 65, trackNoise: 0.3, decoyP: 0.04 },
   { name: 'elite', predict: 0.9, rt: 185, rtSd: 15, a: 80, b: 75, noise: 0.22, lag: 50, trackNoise: 0.25, decoyP: 0.02 }
 ];
 export type BotOpts = { p: Profile; seed: number; earlyOnce?: boolean; x0?: number; y0?: number };

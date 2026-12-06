@@ -25,7 +25,13 @@ SCOUTED is a 60-second, mouse-only "combine" for an esports event booth. A playe
 ### 03 Tracking (14 s)
 - The player holds the mouse button and keeps the crosshair on a target that strafes left and right like a player tapping A/D.
 - Strafe speed rises from 280 to 640 px/s (scaled) and the target shrinks from radius 40 to 22; direction changes come faster as the drill goes on (every 1.0–1.5 s at the start, every 0.38–0.7 s at the end), with a little acceleration on each change and a slow vertical drift.
+- **The last third is harder:** from second 9.3 on, strafe speed climbs up to 60 % above the base curve, direction changes come up to 55 % sooner with snappier reversals, and a faster vertical jink is added. Without it, good players sat at 96–97 % on target and the drill stopped separating them (see `docs/playtest-sim.md`).
 - **Metric:** share of the whole drill spent *firing and on target*. Not holding the button counts as off target, which is how a real spray works. Whenever the button is not held, the screen says "HOLD CLICK ON TARGET / NOT FIRING", and the leaderboard entry records the share of the drill the button was held, so a missed hold can be told apart from a missed aim.
+
+### Marks: W and TP
+- **W (windowed):** the run was played in a window smaller than the screen (not fullscreen, not a kiosk window). Small windows shorten flicks and keep a minimum target size, so their scores are not directly comparable.
+- **TP (TRACKPAD MODE):** a switch on the start screen, off by default. Targets are 25 % larger and the tracking drill fires on its own, so no click has to be held while moving. An idle card screen (the player walked away) switches it back off.
+- Both are marks only: every run is ranked on the same board. They show on the card, the board and the attract-screen top five, and travel in the QR link.
 
 ## Measurement details (latency)
 
@@ -41,13 +47,13 @@ What we do not correct for: display scan-out and mouse polling latency. These ar
 
 ## Scoring
 
-Each drill maps to a 0–100 sub-score with a clamped linear curve:
+Each drill maps to a 0–100 sub-score with a clamped curve (linear for reaction and flick, piecewise linear for tracking):
 
 | Drill | 0 points | 100 points | Adjustments |
 |---|---|---|---|
 | Reaction | median 400 ms | median 160 ms | −6 per false start, −8 per decoy hit |
 | Flick | — | — | 55 % speed (950 ms → 0, 320 ms → 1) + 45 % accuracy, +up to 5 for precision |
-| Tracking | 15 % on target | 85 % on target | — |
+| Tracking | 15 % on target | 100 % on target | steeper at the top: 55 % → 33, 85 % → 68. On-target time bunches up among skilled players, so the same gain in skill moves the percentage less there. Monotonic everywhere |
 
 **Overall** = 30 % reaction + 40 % flick + 30 % tracking. Flick weighs most because it combines speed and accuracy, the most "pro" of the three.
 
@@ -59,7 +65,7 @@ Each drill maps to a 0–100 sub-score with a clamped linear curve:
 
 ## Pro baseline (illustrative)
 
-The card draws an orange marker for a "pro baseline": 170 ms reaction, 430 ms flick time-to-kill at 90 % accuracy, 78 % tracking. **These values are illustrative. They are not measured from any real player or team**, and the card says so in print. They sit near the top of each curve so the marker means "this is what elite looks like" without claiming to be anyone's data.
+The card draws an orange marker for a "pro baseline": 170 ms reaction, 430 ms flick time-to-kill at 90 % accuracy, 92 % tracking. **These values are illustrative. They are not measured from any real player or team**, and the card says so in print. They sit near the top of each curve so the marker means "this is what elite looks like" without claiming to be anyone's data.
 
 ## Booth operation
 

@@ -3,13 +3,15 @@
  * so the exact same pixels are shown on screen, exported as PNG, and shown on the phone via QR.
  */
 import qrcode from 'qrcode-generator';
-import { C, cropMarks, F, font, text } from './core/theme';
+import { C, cropMarks, EVENT, F, font, text } from './core/theme';
 import { PRO_BASELINE, ROLE_LINES, tierFor, type Report } from './scoring';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
 
-export interface CardMeta { name: string; rank: number; players: number; date: string; serial: number; qrUrl?: string }
+export interface CardMeta { name: string; rank: number; players: number; date: string; serial: number; qrUrl?: string; flags?: string[] }
+
+const FLAG_WORDS: Record<string, string> = { W: 'WINDOWED', TP: 'TRACKPAD MODE' };
 
 const MONO = F.mono;
 
@@ -53,7 +55,10 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   // header band
   g.fillStyle = C.paperInk; g.fillRect(0, 0, W, 112);
   text(g, 'SCOUTED', P, 76, { size: 64, weight: 800, color: C.paper, track: 6 });
-  text(g, 'COMBINE REPORT', W - P, 50, { size: 22, weight: 700, color: C.ice, align: 'right', track: 6 });
+  // Event re-skin (theme.json): a "presented by" line replaces the generic header label, shrunk to fit beside the logo.
+  const head = EVENT.presentedBy ? `PRESENTED BY ${EVENT.presentedBy.toUpperCase()}` : 'COMBINE REPORT';
+  g.font = font(22, 700);
+  text(g, head, W - P, 50, { size: Math.min(22, 22 * 560 / (g.measureText(head).width + head.length * 6)), weight: 700, color: C.ice, align: 'right', track: 6 });
   text(g, `No.${String(m.serial).padStart(4, '0')} · ${m.date}`, W - P, 82, { size: 20, family: MONO, weight: 500, color: '#9aa6b5', align: 'right' });
 
   // identity
@@ -73,6 +78,9 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   const ox = 690, oy = 160;
   g.fillStyle = C.paperInk; g.fillRect(ox, oy, W - P - ox, 330);
   text(g, 'OVERALL', ox + 30, oy + 52, { size: 26, weight: 700, color: '#9aa6b5', track: 6 });
+  // W / TP marks: the run still counts, the card just says how it was played.
+  const marks = (m.flags ?? []).map((f) => FLAG_WORDS[f]).filter(Boolean);
+  if (marks.length) text(g, marks.join(' · '), ox + 30, oy + 82, { size: 18, family: MONO, weight: 600, color: C.volt });
   const shown = Math.round(r.overall * reveal);
   text(g, String(shown), ox + (W - P - ox) / 2, oy + 238, { size: shown >= 100 ? 140 : 190, family: MONO, weight: 700, color: C.volt, align: 'center' });
   text(g, '/ 100', ox + (W - P - ox) / 2, oy + 296, { size: 24, family: MONO, weight: 500, color: '#9aa6b5', align: 'center' });
@@ -122,7 +130,7 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   g.fillStyle = C.paperInk; g.fillRect(P, fy - 22, W - 2 * P - (m.qrUrl ? 170 : 0), 2);
   if (m.rank > 0) text(g, `#${m.rank}`, P, fy + 48, { size: 64, family: MONO, weight: 700, color: C.paperInk });
   text(g, m.rank > 0 ? `TODAY · OF ${m.players}` : 'PRACTICE RUN', m.rank > 0 ? P + 140 : P, fy + 22, { size: 24, weight: 700, color: '#4d4a42', track: 4 });
-  text(g, 'BOOTH COMBINE', m.rank > 0 ? P + 140 : P, fy + 50, { size: 24, weight: 700, color: '#4d4a42', track: 4 });
+  text(g, EVENT.name || 'BOOTH COMBINE', m.rank > 0 ? P + 140 : P, fy + 50, { size: 24, weight: 700, color: '#4d4a42', track: 4 });
   const noteX = m.qrUrl ? W - P - 172 : W - P;
   text(g, '*Pro baseline values are illustrative,', noteX, fy + 22, { size: 20, family: MONO, weight: 500, color: '#3c3f45', align: 'right' });
   text(g, 'not real player data.', noteX, fy + 46, { size: 20, family: MONO, weight: 500, color: '#3c3f45', align: 'right' });
@@ -160,7 +168,7 @@ const ROLES: Report['role'][] = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX', 'R
 /** Compact payload for the QR link: the phone re-renders the card from it, no server needed. */
 export function encodeCard(r: Report, m: CardMeta): string {
   // Kept short so the QR stays scannable off a screen: role line and tier are re-derived on the phone.
-  const p = [m.name, r.overall, r.reaction, r.flick, r.track, r.reactionMs, r.reactionBest, r.falseStarts, r.decoyHits, r.flickMs, Math.round(r.flickAcc * 100), Math.round(r.flickPrecision * 100), Math.round(r.trackPct * 100), ROLES.indexOf(r.role), m.rank, m.players, m.date.replace(/-/g, ''), m.serial];
+  const p = [m.name, r.overall, r.reaction, r.flick, r.track, r.reactionMs, r.reactionBest, r.falseStarts, r.decoyHits, r.flickMs, Math.round(r.flickAcc * 100), Math.round(r.flickPrecision * 100), Math.round(r.trackPct * 100), ROLES.indexOf(r.role), m.rank, m.players, m.date.replace(/-/g, ''), m.serial, (m.flags ?? []).join(' ')];
   const bytes = new TextEncoder().encode(JSON.stringify(p));
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -180,6 +188,6 @@ export function decodeCard(s: string): { r: Report; m: CardMeta } | null {
     };
     r.roleLine = ROLE_LINES[r.role];
     const d = String(p[16]);
-    return { r, m: { name: String(p[0]).slice(0, 3), rank: n(14), players: n(15), date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, serial: n(17) } };
+    return { r, m: { name: String(p[0]).slice(0, 3), rank: n(14), players: n(15), date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, serial: n(17), flags: String(p[18] ?? '').split(' ').filter((f) => f in FLAG_WORDS) } };
   } catch { return null; }
 }

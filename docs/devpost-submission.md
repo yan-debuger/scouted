@@ -38,6 +38,20 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
 - **Built for an unattended booth:** it resets itself between players, voids abandoned runs, and runs fully offline after one online load (PWA). Operator hotkeys cover clearing the board, fullscreen and mute.
 - **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC with no staff needed.
 
+### Potential impact
+<!-- 2026-12-06 11:42 · claude: added this section (rubric: "a credible, specific case for solving a real problem for a real audience"). Only what the code does today; theme.json is marked planned. -->
+<!-- 2026-12-06 12:56 · cc: the QR code now shows offline (the impact items above say so), theme.json is built (no longer planned), TRACKPAD MODE and the role spread added under Challenges. -->
+<!-- 2026-12-06 12:23 · claude: revised after the Gemini review: added the booth problem up front, called 40/hour an upper bound, fixed the QR contradiction (offline the QR is hidden, so the card only leaves the booth while online), shortened the theme.json item. -->
+**Who it's for:** fans waiting in line at a Cloud9 or JetBrains booth, and the few people running that booth. A playable demo at a busy booth has to keep the line moving, survive the venue Wi-Fi and run without someone standing next to it. A full game holds one player for minutes, and anything that needs a login or a server stops when the network does. Everything below works in the current build.
+
+- **The line keeps moving.** A run is about 60 seconds of play and roughly 90 seconds per player with the card, so one PC can take around 40 players an hour. That is an upper bound from the drill timings, before players swap seats or photograph their card; we haven't counted a real booth. The people still in line watch the second screen, where today's board changes the moment a run ends.
+- **Nobody has to babysit it.** A run with no input for 15 seconds is voided. The card screen hands back to the attract screen after 45 idle seconds. A new board starts at midnight on its own. Staff only touch a few hotkeys: open the board window, clear today's board, fullscreen, mute. A soak test plays back-to-back runs in one page and fails on any console error, or if memory grows by more than 25 MB.
+- **Bad venue Wi-Fi doesn't stop it.** After one online load, the game and the second-screen board both run with the network off, and an automated test checks that on every push. There is no server and no account. The only personal data is three optional letters.
+- **Fans can take the card home, Wi-Fi or not.** The card is encoded in the link behind its QR code, and the QR code shows even when the booth PC is offline: the player's phone opens the same card over its own data, with no database to run or wipe after the event. A booth PC running a local copy points the link at the public build.
+- **It still works after the event.** It's a static site under the MIT license. A team, a college esports club or a LAN party can host it for free on any static host (we use GitHub Pages), and fans can keep playing the same link at home. Each machine keeps its own board for now; a shared LAN board is in What's next.
+- **Re-skinning for the next event.** A small `theme.json` next to the game sets the main and accent colours, the event name and a "presented by" line, which show on the start screen, the card and the board. Staff edit one file, with no rebuild, and a bad value falls back to the default. No sponsor logos ship in the repo.
+- **What we haven't proven yet.** SCOUTED hasn't run at a real booth. Difficulty curves and role thresholds were tuned with simulated players (bots with modelled reaction times and aim, parameters in `docs/playtest-sim.md`), not with real people, so they need a pass with a real crowd before a live event.
+
 ### How we built it
 - **Architecture:** offline PWA → one canvas and a `requestAnimationFrame` loop → Web Audio (every sound synthesized, no files) → `BroadcastChannel` to the `?board=1` window → card data encoded in the URL behind the QR code.
 - **Honest timing:** `pointerrawupdate` input, the click's own event timestamp, and reaction time measured from the first frame that actually paints the signal.
@@ -49,7 +63,8 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
 ### Challenges we ran into
 - **Measuring reaction time honestly in a browser.** Timers fire before the frame is visible, so we time from the first painted signal frame and use the click's own event timestamp.
 - **Playtesting a millisecond game with AI.** An agent driving a browser takes seconds per action, so we wrote in-page bots with human reaction spread, Fitts'-law flicks along curved paths, and lagged, noisy tracking. They showed the tracking drill was too easy, and we made it harder.
-- **Players who don't know they've let go.** The tracking drill shows "NOT FIRING" the moment the button is up, targets never shrink below a playable size in small windows, and small windows get a fullscreen prompt.
+- **Players who don't know they've let go.** The tracking drill shows "NOT FIRING" the moment the button is up, targets never shrink below a playable size in small windows, and small windows get a fullscreen prompt. A TRACKPAD MODE switch on the start screen makes targets 25 % larger and fires on its own during tracking. Trackpad and windowed runs still count on the board, with a TP or W mark beside them.
+- **Every card said ANCHOR.** Simulated players showed that anyone decent held the tracking target 96–97 % of the time, so tracking always won and the role never changed. We made the last third of the drill harder and the top of the tracking curve steeper; across 30 simulated runs at five skill levels, all five roles now appear.
 - **All-day stability:** Enter presses on the card screen, full browser storage, signing just after midnight and mouse releases outside the window all had to work; each is handled, and the Enter case has a regression test.
 
 ### Accomplishments that we're proud of
@@ -64,7 +79,7 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
 ### What's next for SCOUTED
 - Playtests with real people at a booth to tune curves and role thresholds (so far: bots and one informal test).
 - A small LAN hub so several booth PCs share one board (today each PC has its own).
-- An event theme pack (colours, a sponsor slot on the card) and a printable card mode.
+- A printable card mode for booths with a receipt printer.
 
 ---
 

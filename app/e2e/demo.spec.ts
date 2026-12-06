@@ -32,7 +32,7 @@ async function glide(page: Page, x: number, y: number, ms: number) {
 
 test('record demo', async ({ browser }) => {
   test.setTimeout(240_000);
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir: '../docs/demo', size: { width: 1600, height: 900 } } });
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, screen: { width: 1600, height: 900 }, recordVideo: { dir: '../docs/demo', size: { width: 1600, height: 900 } } });
   const page = await ctx.newPage();
   await page.goto('/?nosw=1&mute=1&seed=42');
   await seedBoard(page);

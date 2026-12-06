@@ -11,6 +11,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { Game } from './game';
 import { runBoard } from './board';
 import { decodeCard, drawCard } from './card';
+import { applyTheme, C } from './core/theme';
 
 const q = new URLSearchParams(location.search);
 const cv = document.getElementById('stage') as HTMLCanvasElement;
@@ -22,8 +23,22 @@ async function fontsReady() {
   try { await Promise.all(fams.map((f) => document.fonts.load(f))); } catch { /* fall back to system fonts */ }
 }
 
+/** Optional event re-skin (public/theme.json). Network first, cached copy offline, defaults if neither answers within 1.5 s. */
+async function loadTheme() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const name = q.get('theme');
+    const res = await fetch(name && /^[\w-]+$/.test(name) ? `./theme-${name}.json` : './theme.json', { signal: ctl.signal });
+    if (res.ok) applyTheme(await res.json());
+    // the DOM layer (card-screen buttons, attract tools) reads the same colours as CSS variables
+    document.documentElement.style.setProperty('--ice', C.ice);
+    document.documentElement.style.setProperty('--volt', C.volt);
+  } catch { /* defaults */ } finally { clearTimeout(t); }
+}
+
 async function boot() {
-  await fontsReady();
+  await Promise.all([fontsReady(), loadTheme()]);
   if (location.hash.startsWith('#c=')) {
     // Phone view from the QR code: re-render the card from the URL, no server needed.
     const data = decodeCard(location.hash.slice(3));

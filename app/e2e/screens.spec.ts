@@ -6,6 +6,8 @@ import { simulatedEntries, today } from './sim-board';
 // Run: npx playwright test screens   (writes ../docs/screens/*.png)
 const OUT = '../docs/screens';
 test.skip(!process.env.SCREENS, 'set SCREENS=1 to capture');
+// The booth runs fullscreen: a screen the size of the viewport, so the cards carry no W (windowed) mark.
+test.use({ screen: { width: 1600, height: 900 } });
 
 test('capture screens', async ({ page, context }) => {
   test.setTimeout(180_000);

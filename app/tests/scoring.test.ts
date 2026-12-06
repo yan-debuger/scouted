@@ -18,7 +18,10 @@ describe('scoring curves', () => {
   it('track: clamps at both ends', () => {
     expect(trackScore(0)).toBe(0);
     expect(trackScore(1)).toBe(100);
-    expect(trackScore(0.5)).toBeCloseTo(50, 0);
+    expect(trackScore(0.55)).toBeCloseTo(33, 5);
+    expect(trackScore(0.85)).toBeCloseTo(68, 5);
+    let prev = -1; // monotonic everywhere
+    for (let p = 0; p <= 1.0001; p += 0.005) { const v = trackScore(p); expect(v).toBeGreaterThanOrEqual(prev); prev = v; }
   });
   it('median handles even/odd', () => {
     expect(median([3, 1, 2])).toBe(2);

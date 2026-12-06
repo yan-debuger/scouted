@@ -13,6 +13,7 @@ export interface Entry {
   reaction: number; flick: number; track: number;
   reactionMs: number; flickMs: number; flickAcc: number; trackPct: number;
   trackHeld?: number; // share of the tracking drill the button was held: tells a missed hold from a missed aim
+  flags?: string[]; // 'W' windowed (not fullscreen), 'TP' trackpad mode: marks only, ranked like any other run
   view?: string; // window size and ' fs' if fullscreen: scores from small windows are not comparable (docs/playtest-sim.md)
   role: Role;
   tier: string;
@@ -79,12 +80,12 @@ export class Leaderboard {
     } catch { /* ignore */ }
   }
 
-  add(r: Report, name = '', view?: string): Entry {
+  add(r: Report, name = '', view?: string, flags: string[] = []): Entry {
     const e: Entry = {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       name, overall: r.overall, reaction: r.reaction, flick: r.flick, track: r.track,
       reactionMs: r.reactionMs, flickMs: r.flickMs, flickAcc: r.flickAcc, trackPct: r.trackPct, trackHeld: Math.round(r.trackHeld * 100) / 100,
-      role: r.role, tier: r.tier, ts: Date.now(), day: dayKey(), ...(view ? { view } : {})
+      role: r.role, tier: r.tier, ts: Date.now(), day: dayKey(), ...(view ? { view } : {}), ...(flags.length ? { flags } : {})
     };
     const day = e.day;
     const list = this.list(day);
