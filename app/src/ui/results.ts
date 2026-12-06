@@ -1,0 +1,166 @@
+/**
+ * Results screen (DOM layer over the canvas): the scout card, 3-letter arcade sign-off,
+ * PNG export, optional QR, and an idle countdown that hands the booth back to attract mode.
+ */
+import { CARD_H, CARD_W, drawCard, encodeCard, type CardMeta } from '../card';
+import type { Entry, Leaderboard } from '../leaderboard';
+import { dayKey } from '../leaderboard';
+import type { Report } from '../scoring';
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'GAY', 'JEW', 'NAZ', 'HIT', 'SHT', 'PIS', 'POO', 'WTF']);
+
+export interface ResultsHooks { onNext: () => void; onInteract: () => void }
+
+export class Results {
+  private root: HTMLElement;
+  private card: HTMLCanvasElement;
+  private slots: HTMLButtonElement[] = [];
+  private letters = [-1, -1, -1];
+  private active = 0;
+  private report: Report | null = null;
+  private entry: Entry | null = null;
+  private deadline = 0;
+  private idleMs = 45000;
+  private timerEl: HTMLElement;
+  private rankEl: HTMLElement;
+  private revealStart = 0;
+  private revealDone = false;
+  private serial = 0;
+
+  constructor(parent: HTMLElement, private board: Leaderboard, private hooks: ResultsHooks) {
+    this.root = document.createElement('div');
+    this.root.className = 'results';
+    this.root.hidden = true;
+    this.root.innerHTML = `
+      <div class="results-card"><canvas width="${CARD_W}" height="${CARD_H}" aria-label="Your scout card"></canvas></div>
+      <aside class="results-side">
+        <p class="eyebrow">SIGN YOUR CARD <span>optional · 3 letters</span></p>
+        <div class="initials" role="group" aria-label="Initials"></div>
+        <p class="hint">Click a letter or scroll to change it</p>
+        <p class="rank" data-rank></p>
+        <div class="actions">
+          <button class="btn primary" data-act="save">SAVE CARD · PNG</button>
+          <button class="btn" data-act="next">NEXT PLAYER</button>
+        </div>
+        <p class="timer" data-timer></p>
+      </aside>`;
+    parent.appendChild(this.root);
+    this.card = this.root.querySelector('canvas')!;
+    this.timerEl = this.root.querySelector('[data-timer]')!;
+    this.rankEl = this.root.querySelector('[data-rank]')!;
+    const box = this.root.querySelector('.initials')!;
+    for (let i = 0; i < 3; i++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'slot';
+      const up = document.createElement('button'); up.className = 'arrow'; up.textContent = '▲'; up.setAttribute('aria-label', `Letter ${i + 1} up`);
+      const b = document.createElement('button'); b.className = 'letter'; b.textContent = '_'; b.setAttribute('aria-label', `Letter ${i + 1}`);
+      const dn = document.createElement('button'); dn.className = 'arrow'; dn.textContent = '▼'; dn.setAttribute('aria-label', `Letter ${i + 1} down`);
+      up.onclick = () => this.bump(i, -1);
+      dn.onclick = () => this.bump(i, 1);
+      b.onclick = () => this.bump(i, 1);
+      b.onwheel = (e) => { e.preventDefault(); this.bump(i, Math.sign(e.deltaY) || 1); };
+      wrap.append(up, b, dn);
+      box.appendChild(wrap);
+      this.slots.push(b);
+    }
+    this.root.querySelector('[data-act="save"]')!.addEventListener('click', () => { this.touch(); this.save(); });
+    this.root.querySelector('[data-act="next"]')!.addEventListener('click', () => this.hooks.onNext());
+    this.root.addEventListener('pointerdown', () => this.touch());
+    window.addEventListener('keydown', (e) => {
+      if (this.root.hidden) return;
+      if (/^Key[A-Z]$|^Digit[0-9]$/.test(e.code) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const ch = e.code.slice(-1);
+        this.letters[this.active] = LETTERS.indexOf(ch);
+        this.active = Math.min(2, this.active + 1);
+        this.commit();
+      } else if (e.code === 'Backspace') {
+        this.letters[this.active] = -1; this.active = Math.max(0, this.active - 1); this.commit();
+      } else if (e.code === 'Enter') this.hooks.onNext();
+    });
+  }
+
+  private touch() { this.deadline = performance.now() + this.idleMs; }
+
+  private bump(i: number, d: number) {
+    this.hooks.onInteract();
+    this.touch();
+    const cur = this.letters[i] < 0 ? (d > 0 ? -1 : 0) : this.letters[i];
+    this.letters[i] = (cur + d + LETTERS.length) % LETTERS.length;
+    this.active = i;
+    this.commit();
+  }
+
+  private name(): string {
+    if (this.letters.some((l) => l < 0)) {
+      // partial names are fine; pad with '-' only for display
+      const s = this.letters.map((l) => (l < 0 ? '' : LETTERS[l])).join('');
+      return s;
+    }
+    const s = this.letters.map((l) => LETTERS[l]).join('');
+    return BLOCKED.has(s) ? '' : s;
+  }
+
+  private commit() {
+    this.touch();
+    this.slots.forEach((b, i) => { b.textContent = this.letters[i] < 0 ? '_' : LETTERS[this.letters[i]]; b.classList.toggle('on', i === this.active); });
+    if (this.entry) this.board.rename(this.entry.id, this.name());
+    this.render(1);
+  }
+
+  private meta(): CardMeta {
+    const list = this.board.list();
+    const rank = this.entry ? this.board.rank(this.entry.id) : 0;
+    let qrUrl: string | undefined;
+    if (navigator.onLine && location.protocol === 'https:' && this.report) {
+      qrUrl = `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial })}`;
+    }
+    return { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial, qrUrl };
+  }
+
+  private render(reveal: number) {
+    if (!this.report) return;
+    const m = this.meta();
+    drawCard(this.card, this.report, m, reveal);
+    this.rankEl.textContent = m.rank ? `#${m.rank} of ${m.players} today` : '';
+  }
+
+  show(r: Report, e: Entry, idleMs: number) {
+    this.report = r; this.entry = e; this.idleMs = idleMs;
+    this.letters = [-1, -1, -1]; this.active = 0;
+    this.serial = this.board.list().length;
+    this.slots.forEach((b, i) => { b.textContent = '_'; b.classList.toggle('on', i === 0); });
+    this.root.hidden = false;
+    this.revealStart = performance.now(); this.revealDone = false;
+    this.touch();
+    this.render(0);
+  }
+
+  hide() { this.root.hidden = true; this.report = null; this.entry = null; }
+
+  tick(now: number) {
+    if (this.root.hidden) return;
+    if (!this.revealDone) {
+      const k = Math.min(1, (now - this.revealStart) / 1200);
+      this.render(1 - Math.pow(1 - k, 3));
+      if (k >= 1) this.revealDone = true;
+    }
+    const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+    this.timerEl.textContent = `Next player in ${left}s`;
+    if (now >= this.deadline) this.hooks.onNext();
+  }
+
+  save() {
+    if (!this.report) return;
+    this.revealDone = true; this.render(1); // never export a half-animated card
+    const n = this.name() || 'player';
+    this.card.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `scouted-${n.toLowerCase()}-${this.report?.overall ?? 0}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  }
+}

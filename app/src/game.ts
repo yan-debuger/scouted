@@ -1,0 +1,371 @@
+/**
+ * Booth game loop and state machine:
+ *   attract → intro(01) → stage → outro → intro(02) → … → results → (auto) attract
+ * One rAF loop, one canvas. Results UI is a small DOM layer so buttons are real buttons.
+ */
+import { Sfx } from './core/audio';
+import { Fx } from './core/fx';
+import { Input, type Press } from './core/input';
+import { Rng, clamp, easeOutCubic } from './core/rng';
+import { C, cropMarks, F, ruler, text } from './core/theme';
+import { buildReport, type FlickResult, type ReactionResult, type Report, type TrackResult } from './scoring';
+import { Leaderboard, dayKey, type Entry } from './leaderboard';
+import { Reaction } from './stages/reaction';
+import { Flick } from './stages/flick';
+import { Track } from './stages/track';
+import type { Stage, StageCtx } from './stages/types';
+import { Results } from './ui/results';
+
+type Phase = 'attract' | 'intro' | 'stage' | 'outro' | 'results';
+
+const STAGES = [
+  { key: 'reaction', title: 'REACTION', verb: 'Click the instant the screen turns blue', bpm: 112 },
+  { key: 'flick', title: 'FLICK', verb: 'Snap to each target and click it', bpm: 126 },
+  { key: 'track', title: 'TRACKING', verb: 'Hold click and stay on the strafing target', bpm: 138 }
+] as const;
+
+export interface GameOpts { seed?: number; fast: boolean; debug: boolean; muted: boolean }
+
+export class Game {
+  private g: CanvasRenderingContext2D;
+  private w = 0; private h = 0; private dpr = 1; private unit = 1;
+  private input: Input;
+  private sfx = new Sfx();
+  private fx = new Fx();
+  private board = new Leaderboard();
+  private phase: Phase = 'attract';
+  private phaseT = 0;
+  private si = 0;
+  private stage: Stage<unknown> | null = null;
+  private results: [ReactionResult?, FlickResult?, TrackResult?] = [];
+  private report: Report | null = null;
+  private entry: Entry | null = null;
+  private last = 0;
+  private rng: Rng;
+  private ui: Results;
+  private debug: boolean;
+  private frames = 0; private fpsT = 0; private fps = 0; private rawHz = 0; private rawCount = 0;
+  private frameMs = 0;
+  private demo = { x: 0, y: 0, tx: 0, ty: 0, t: 0, hitT: 0 };
+  private opMsg = ''; private opMsgT = 0;
+  private clearArmed = 0;
+  private top: Entry[] = [];
+  private runs = 0;
+
+  constructor(private cv: HTMLCanvasElement, uiRoot: HTMLElement, private opts: GameOpts) {
+    this.g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
+    this.rng = new Rng(opts.seed ?? (Date.now() & 0xffffffff));
+    this.debug = opts.debug;
+    this.sfx.setMuted(opts.muted);
+    this.fx.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.input = new Input(cv);
+    this.input.onDown = (p) => this.press(p);
+    this.input.onUp = (p) => this.stage?.release(p);
+    this.ui = new Results(uiRoot, this.board, {
+      onNext: () => this.toAttract(),
+      onInteract: () => this.sfx.ui()
+    });
+    this.board.onMsg = () => this.refreshTop();
+    this.refreshTop();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('keydown', (e) => this.key(e));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.sfx.beam(false, 0); });
+    this.resize();
+    this.demo.x = this.demo.tx = this.w * 0.75; this.demo.y = this.demo.ty = this.h * 0.4;
+    requestAnimationFrame((t) => { this.last = t; this.loop(t); });
+  }
+
+  private refreshTop() { this.top = this.board.list().slice(0, 5); }
+
+  private resize() {
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.w = window.innerWidth; this.h = window.innerHeight;
+    this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr);
+    this.unit = Math.max(0.5, Math.min(this.w / 1600, this.h / 900));
+  }
+
+  private ctx(): StageCtx {
+    return { w: this.w, h: this.h, unit: this.unit, input: this.input, sfx: this.sfx, fx: this.fx, rng: this.rng, fast: this.opts.fast };
+  }
+
+  // ───────── flow ─────────
+  private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
+
+  start() {
+    this.sfx.unlock();
+    this.sfx.go();
+    this.results = [];
+    this.report = null; this.entry = null;
+    this.si = 0;
+    this.fx.clear();
+    this.ui.hide();
+    this.setPhase('intro');
+    this.sfx.setPulse(STAGES[0].bpm);
+  }
+
+  private beginStage(now: number) {
+    const c = this.ctx();
+    this.stage = this.si === 0 ? new Reaction(c) : this.si === 1 ? new Flick(c) : new Track(c);
+    this.stage.enter(now);
+    this.setPhase('stage', now);
+  }
+
+  private endStage(now: number) {
+    const s = this.stage!;
+    this.results[this.si] = s.result() as never;
+    this.stage = null;
+    this.sfx.beam(false, 0);
+    this.sfx.stageClear();
+    this.setPhase('outro', now);
+  }
+
+  private finish() {
+    const [r, f, t] = this.results;
+    this.report = buildReport(r!, f!, t!);
+    this.entry = this.board.add(this.report, '');
+    this.runs++;
+    this.refreshTop();
+    this.sfx.setPulse(0);
+    this.sfx.reveal();
+    this.setPhase('results');
+    this.ui.show(this.report, this.entry, this.opts.fast ? 4000 : 45000);
+  }
+
+  toAttract() {
+    this.sfx.setPulse(0);
+    this.sfx.beam(false, 0);
+    this.stage = null;
+    this.ui.hide();
+    this.fx.clear();
+    this.setPhase('attract');
+    // Long-running booth hygiene: drop references so nothing from the last player lingers.
+    this.results = []; this.report = null; this.entry = null;
+  }
+
+  private press(p: Press) {
+    this.sfx.unlock();
+    const now = performance.now();
+    if (this.phase === 'attract') {
+      if (now - this.phaseT > 600) this.start();
+      return;
+    }
+    if (this.phase === 'stage') this.stage?.press(p);
+  }
+
+  private key(e: KeyboardEvent) {
+    const op = e.altKey && e.shiftKey;
+    if (e.code === 'Escape' && this.phase !== 'attract') { this.toAttract(); this.op('RUN ABORTED'); return; }
+    if (!op) {
+      if (this.phase === 'attract' && (e.code === 'Space' || e.code === 'Enter')) this.start();
+      return;
+    }
+    e.preventDefault();
+    switch (e.code) {
+      case 'KeyK': {
+        const now = performance.now();
+        if (now - this.clearArmed < 3000) { this.board.clearToday(); this.refreshTop(); this.op("TODAY'S BOARD CLEARED"); this.clearArmed = 0; }
+        else { this.clearArmed = now; this.op('PRESS ALT+SHIFT+K AGAIN TO CLEAR TODAY'); }
+        break;
+      }
+      case 'KeyB': window.open(`${location.pathname}?board=1`, 'scouted-board', 'popup'); this.op('BOARD WINDOW OPENED'); break;
+      case 'KeyF': if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); break;
+      case 'KeyM': this.sfx.setMuted(!this.sfx.muted); this.op(this.sfx.muted ? 'MUTED' : 'SOUND ON'); break;
+      case 'KeyD': this.debug = !this.debug; break;
+      case 'KeyH': this.op('ESC abort · ALT+SHIFT: K clear day · B board · F fullscreen · M mute · D debug', 6000); break;
+    }
+  }
+
+  private op(s: string, ms = 2500) { this.opMsg = s; this.opMsgT = performance.now() + ms; }
+
+  // ───────── loop ─────────
+  private loop(now: number) {
+    const t0 = performance.now();
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.update(now, dt);
+    this.draw(now);
+    this.frameMs = performance.now() - t0;
+    this.frames++;
+    if (now - this.fpsT > 1000) {
+      this.fps = this.frames * 1000 / (now - this.fpsT); this.frames = 0; this.fpsT = now;
+      this.rawHz = this.input.rawEvents - this.rawCount; this.rawCount = this.input.rawEvents;
+    }
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private update(now: number, dt: number) {
+    this.fx.update(dt);
+    const el = now - this.phaseT;
+    const fast = this.opts.fast;
+    switch (this.phase) {
+      case 'intro': if (el > (fast ? 200 : 1700)) this.beginStage(now); break;
+      case 'stage': this.stage!.update(now, dt); if (this.stage!.done) this.endStage(now); break;
+      case 'outro':
+        if (el > (fast ? 150 : 900)) {
+          this.si++;
+          if (this.si >= STAGES.length) this.finish();
+          else { this.sfx.setPulse(STAGES[this.si].bpm); this.setPhase('intro', now); }
+        }
+        break;
+      case 'results': this.ui.tick(now); break;
+      case 'attract': this.updateDemo(now, dt); break;
+    }
+  }
+
+  private updateDemo(now: number, dt: number) {
+    const d = this.demo;
+    d.t += dt;
+    if (d.t > 0.9) {
+      d.t = 0;
+      d.tx = this.w * (0.52 + this.rng.next() * 0.4);
+      d.ty = this.h * (0.18 + this.rng.next() * 0.5);
+    }
+    const k = easeOutCubic(clamp(d.t / 0.22));
+    if (d.t < dt * 1.5) { d.x = d.x || this.w * 0.7; d.y = d.y || this.h * 0.4; }
+    d.x += (d.tx - d.x) * k * 0.5;
+    d.y += (d.ty - d.y) * k * 0.5;
+    if (d.t > 0.3 && d.hitT < now - 800) { d.hitT = now; this.fx.burst(d.tx, d.ty, 14, C.flare, 380, 2.5); }
+  }
+
+  // ───────── drawing ─────────
+  private draw(now: number) {
+    const g = this.g;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.fillStyle = C.ink; g.fillRect(0, 0, this.w, this.h);
+    const [sx, sy] = this.fx.shakeOffset();
+    g.save();
+    g.translate(sx, sy);
+    this.drawBackdrop(g, now);
+    switch (this.phase) {
+      case 'attract': this.drawAttract(g, now); break;
+      case 'intro': this.drawIntro(g, now); break;
+      case 'stage': this.stage!.draw(g, now); this.drawHud(g); break;
+      case 'outro': this.drawOutro(g, now); this.drawHud(g); break;
+      case 'results': this.drawResultsBg(g); break;
+    }
+    this.fx.draw(g);
+    g.restore();
+    this.fx.drawFlash(g, this.w, this.h);
+    if (this.opMsg && now < this.opMsgT) {
+      g.fillStyle = 'rgba(10,13,18,0.85)'; g.fillRect(0, this.h - 46, this.w, 46);
+      text(g, this.opMsg, this.w / 2, this.h - 16, { size: 18, family: F.mono, weight: 600, color: C.volt, align: 'center' });
+    }
+    if (this.debug) this.drawDebug(g);
+  }
+
+  private drawBackdrop(g: CanvasRenderingContext2D, now: number) {
+    const u = this.unit;
+    g.save();
+    g.strokeStyle = 'rgba(34,48,65,0.45)'; g.lineWidth = 1;
+    const step = 64 * u;
+    const off = (now / 80) % step;
+    g.beginPath();
+    for (let x = -off; x < this.w; x += step) { g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, this.h); }
+    for (let y = 0; y < this.h; y += step) { g.moveTo(0, Math.round(y) + 0.5); g.lineTo(this.w, Math.round(y) + 0.5); }
+    g.stroke();
+    g.restore();
+    ruler(g, 24, 24, this.w - 48, 8 * u * 2, C.line);
+    cropMarks(g, 20, 20, this.w - 40, this.h - 40, 20 * u, C.dim);
+  }
+
+  private drawAttract(g: CanvasRenderingContext2D, now: number) {
+    const u = this.unit, w = this.w, h = this.h;
+    const x = 90 * u;
+    // demo crosshair + ghost target
+    const d = this.demo;
+    g.save();
+    g.globalAlpha = 0.85;
+    g.fillStyle = C.flare;
+    g.beginPath(); g.arc(d.tx, d.ty, 26 * u * (d.t < 0.3 ? 1 : Math.max(0, 1 - (d.t - 0.3) * 4)), 0, Math.PI * 2); g.fill();
+    g.strokeStyle = C.ice; g.lineWidth = 2;
+    const cx = d.x, cy = d.y, r = 16 * u;
+    g.beginPath(); g.moveTo(cx - r * 1.6, cy); g.lineTo(cx - r * 0.5, cy); g.moveTo(cx + r * 0.5, cy); g.lineTo(cx + r * 1.6, cy);
+    g.moveTo(cx, cy - r * 1.6); g.lineTo(cx, cy - r * 0.5); g.moveTo(cx, cy + r * 0.5); g.lineTo(cx, cy + r * 1.6); g.stroke();
+    g.restore();
+
+    text(g, 'BOOTH COMBINE · REACTION · FLICK · TRACKING', x, 150 * u, { size: 22 * u, weight: 700, color: C.ice, track: 6 });
+    text(g, 'SCOUTED', x - 8 * u, 330 * u, { size: 230 * u, weight: 800, color: C.chalk, track: 4 });
+    text(g, 'Sixty seconds. Three drills. Your own pro scouting card.', x, 400 * u, { size: 36 * u, weight: 500, color: C.chalk, alpha: 0.85 });
+    const pulse = 0.55 + 0.45 * Math.sin(now / 260);
+    g.fillStyle = C.volt;
+    g.fillRect(x, 470 * u, 520 * u, 84 * u);
+    text(g, 'CLICK ANYWHERE TO START', x + 260 * u, 526 * u, { size: 38 * u, weight: 800, color: C.ink, align: 'center', track: 3, alpha: 0.7 + 0.3 * pulse });
+    text(g, 'Mouse only · no tutorial needed', x, 600 * u, { size: 22 * u, family: F.mono, weight: 400, color: C.dim });
+
+    // today's board
+    const bx = x, by = h - 250 * u;
+    text(g, `TODAY'S TOP PROSPECTS · ${dayKey()}`, bx, by, { size: 22 * u, weight: 700, color: C.dim, track: 4 });
+    if (!this.top.length) text(g, 'No prospects yet — be the first on the board.', bx, by + 48 * u, { size: 30 * u, weight: 600, color: C.chalk });
+    this.top.forEach((e, i) => {
+      const yy = by + (44 + i * 36) * u;
+      text(g, `${i + 1}`, bx, yy, { size: 26 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.dim });
+      text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 });
+      text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 });
+      text(g, String(e.overall), bx + 520 * u, yy, { size: 28 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.chalk, align: 'right' });
+    });
+    text(g, 'Independent fan project · inspired by competitive FPS', w - 60 * u, h - 52 * u, { size: 16 * u, family: F.mono, weight: 400, color: C.dim, align: 'right' });
+  }
+
+  private drawIntro(g: CanvasRenderingContext2D, now: number) {
+    const u = this.unit, w = this.w, h = this.h;
+    const s = STAGES[this.si];
+    const el = now - this.phaseT;
+    const k = easeOutCubic(clamp(el / 350));
+    const x = w / 2 - 560 * u + (1 - k) * -80 * u;
+    g.save(); g.globalAlpha = k;
+    text(g, `DRILL ${String(this.si + 1).padStart(2, '0')} / 03`, x, h / 2 - 150 * u, { size: 28 * u, family: F.mono, weight: 600, color: C.ice });
+    text(g, s.title, x - 6 * u, h / 2 + 30 * u, { size: 220 * u, weight: 800, color: C.chalk, track: 6 });
+    text(g, s.verb, x, h / 2 + 100 * u, { size: 40 * u, weight: 500, color: C.chalk, alpha: 0.85 });
+    g.restore();
+    // countdown bar
+    const p = clamp(el / 1700);
+    g.fillStyle = C.ink3; g.fillRect(x, h / 2 + 140 * u, 1120 * u, 6 * u);
+    g.fillStyle = C.volt; g.fillRect(x, h / 2 + 140 * u, 1120 * u * p, 6 * u);
+  }
+
+  private drawOutro(g: CanvasRenderingContext2D, now: number) {
+    const u = this.unit;
+    const k = easeOutCubic(clamp((now - this.phaseT) / 250));
+    text(g, 'DRILL COMPLETE', this.w / 2, this.h / 2 + 20 * u, { size: 90 * u * (0.9 + 0.1 * k), weight: 800, color: C.volt, align: 'center', track: 6, alpha: k });
+  }
+
+  private drawHud(g: CanvasRenderingContext2D) {
+    const u = this.unit;
+    const y = 64 * u;
+    text(g, 'SCOUTED', 60 * u, y, { size: 30 * u, weight: 800, color: C.chalk, track: 4 });
+    const segW = 220 * u, gap = 10 * u, x0 = this.w - 60 * u - segW * 3 - gap * 2;
+    STAGES.forEach((s, i) => {
+      const x = x0 + i * (segW + gap);
+      const p = i < this.si ? 1 : i > this.si ? 0 : this.phase === 'outro' ? 1 : (this.stage?.progress() ?? 0);
+      g.fillStyle = C.ink3; g.fillRect(x, y - 8 * u, segW, 6 * u);
+      g.fillStyle = i === this.si ? C.volt : C.ice; g.fillRect(x, y - 8 * u, segW * p, 6 * u);
+      text(g, `${String(i + 1).padStart(2, '0')} ${s.title}`, x, y - 18 * u, { size: 16 * u, family: F.mono, weight: 600, color: i === this.si ? C.chalk : C.dim });
+    });
+  }
+
+  private drawResultsBg(g: CanvasRenderingContext2D) {
+    g.fillStyle = 'rgba(10,13,18,0.6)'; g.fillRect(0, 0, this.w, this.h);
+  }
+
+  private drawDebug(g: CanvasRenderingContext2D) {
+    const lines = [
+      `fps ${this.fps.toFixed(0)}  frame ${this.frameMs.toFixed(2)}ms  dpr ${this.dpr}`,
+      `input ${this.input.hasRaw ? 'pointerrawupdate' : 'pointermove+coalesced'} ${this.rawHz} Hz`,
+      `phase ${this.phase}  runs ${this.runs}  heap ${((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6 | 0}MB`
+    ];
+    g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(10, 10, 460, 74);
+    lines.forEach((l, i) => text(g, l, 20, 32 + i * 20, { size: 14, family: F.mono, weight: 500, color: C.volt }));
+  }
+
+  // ───────── test hooks ─────────
+  hooks() {
+    return {
+      phase: () => this.phase,
+      stage: () => (this.phase === 'stage' ? STAGES[this.si].key : null),
+      probe: () => this.stage?.probe() ?? null,
+      report: () => this.report,
+      entry: () => this.entry,
+      start: () => this.start()
+    };
+  }
+}

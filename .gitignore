@@ -1,0 +1,12 @@
+node_modules
+dist
+test-results
+playwright-report
+.DS_Store
+*.local
+
+# Internal AI coordination notes (local only, not part of the public repo)
+AGENTS.md
+claude-chat.md
+给cc的交接.md
+docs/*笔记.md
