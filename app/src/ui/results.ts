@@ -10,25 +10,25 @@ import type { Report } from '../scoring';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'GAY', 'JEW', 'NAZ', 'HIT', 'SHT', 'PIS', 'POO', 'WTF']);
 
-export interface ResultsHooks { onNext: () => void; onInteract: () => void }
+export interface ResultsHooks { onNext: () => void; onInteract: () => void; onStamp: () => void }
 
 export class Results {
-  private root: HTMLElement;
-  private card: HTMLCanvasElement;
-  private slots: HTMLButtonElement[] = [];
+  private readonly root: HTMLElement;
+  private readonly card: HTMLCanvasElement;
+  private readonly slots: HTMLButtonElement[] = [];
   private letters = [-1, -1, -1];
   private active = 0;
   private report: Report | null = null;
   private entry: Entry | null = null;
   private deadline = 0;
   private idleMs = 45000;
-  private timerEl: HTMLElement;
-  private rankEl: HTMLElement;
+  private readonly timerEl: HTMLElement;
+  private readonly rankEl: HTMLElement;
   private revealStart = 0;
   private revealDone = false;
   private serial = 0;
 
-  constructor(parent: HTMLElement, private board: Leaderboard, private hooks: ResultsHooks) {
+  constructor(parent: HTMLElement, private readonly board: Leaderboard, private readonly hooks: ResultsHooks) {
     this.root = document.createElement('div');
     this.root.className = 'results';
     this.root.hidden = true;
@@ -94,8 +94,7 @@ export class Results {
   private name(): string {
     if (this.letters.some((l) => l < 0)) {
       // partial names are fine; pad with '-' only for display
-      const s = this.letters.map((l) => (l < 0 ? '' : LETTERS[l])).join('');
-      return s;
+      return this.letters.map((l) => (l < 0 ? '' : LETTERS[l])).join('');
     }
     const s = this.letters.map((l) => LETTERS[l]).join('');
     return BLOCKED.has(s) ? '' : s;
@@ -149,7 +148,7 @@ export class Results {
     if (!this.revealDone) {
       const k = Math.min(1, (now - this.revealStart) / 1200);
       this.render(1 - Math.pow(1 - k, 3));
-      if (k >= 1) this.revealDone = true;
+      if (k >= 1) { this.revealDone = true; this.hooks.onStamp(); }
     }
     const left = Math.max(0, Math.ceil((this.deadline - now) / 1000));
     this.timerEl.textContent = `Next player in ${left}s`;

@@ -4,14 +4,14 @@ import { C } from './theme';
 const MAX = 600;
 
 export class Fx {
-  private px = new Float32Array(MAX);
-  private py = new Float32Array(MAX);
-  private vx = new Float32Array(MAX);
-  private vy = new Float32Array(MAX);
-  private life = new Float32Array(MAX);
-  private maxLife = new Float32Array(MAX);
-  private size = new Float32Array(MAX);
-  private col: string[] = new Array(MAX).fill(C.chalk);
+  private readonly px = new Float32Array(MAX);
+  private readonly py = new Float32Array(MAX);
+  private readonly vx = new Float32Array(MAX);
+  private readonly vy = new Float32Array(MAX);
+  private readonly life = new Float32Array(MAX);
+  private readonly maxLife = new Float32Array(MAX);
+  private readonly size = new Float32Array(MAX);
+  private readonly col: string[] = new Array(MAX).fill(C.chalk);
   private head = 0;
   flash = 0;
   flashColor: string = C.chalk;
@@ -20,27 +20,23 @@ export class Fx {
   private rings: { x: number; y: number; r0: number; c: string; t: number }[] = [];
   reducedMotion = false;
 
-  burst(x: number, y: number, n: number, color: string, speed = 520, size = 3) {
-    for (let i = 0; i < n; i++) {
-      const k = this.head; this.head = (this.head + 1) % MAX;
-      const a = Math.random() * Math.PI * 2;
-      const v = speed * (0.25 + Math.random() * 0.75);
-      this.px[k] = x; this.py[k] = y;
-      this.vx[k] = Math.cos(a) * v; this.vy[k] = Math.sin(a) * v;
-      this.maxLife[k] = this.life[k] = 0.25 + Math.random() * 0.35;
-      this.size[k] = size * (0.5 + Math.random());
-      this.col[k] = color;
-    }
-  }
-
-  /** Short directional sparks, used for the tracking beam. */
-  spark(x: number, y: number, color: string) {
+  /** Write one particle into the ring buffer (oldest is overwritten). */
+  private emit(x: number, y: number, v: number, life: number, size: number, color: string) {
     const k = this.head; this.head = (this.head + 1) % MAX;
     const a = Math.random() * Math.PI * 2;
-    const v = 120 + Math.random() * 220;
-    this.px[k] = x; this.py[k] = y; this.vx[k] = Math.cos(a) * v; this.vy[k] = Math.sin(a) * v;
-    this.maxLife[k] = this.life[k] = 0.15 + Math.random() * 0.15;
-    this.size[k] = 1.5 + Math.random() * 1.5; this.col[k] = color;
+    this.px[k] = x; this.py[k] = y;
+    this.vx[k] = Math.cos(a) * v; this.vy[k] = Math.sin(a) * v;
+    this.maxLife[k] = this.life[k] = life;
+    this.size[k] = size; this.col[k] = color;
+  }
+
+  burst(x: number, y: number, n: number, color: string, speed = 520, size = 3) {
+    for (let i = 0; i < n; i++) this.emit(x, y, speed * (0.25 + Math.random() * 0.75), 0.25 + Math.random() * 0.35, size * (0.5 + Math.random()), color);
+  }
+
+  /** Short sparks, used for the tracking beam. */
+  spark(x: number, y: number, color: string) {
+    this.emit(x, y, 120 + Math.random() * 220, 0.15 + Math.random() * 0.15, 1.5 + Math.random() * 1.5, color);
   }
 
   /** Expanding shockwave ring — reads well from the queue behind the player. */

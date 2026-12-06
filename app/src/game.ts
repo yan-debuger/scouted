@@ -27,12 +27,12 @@ const STAGES = [
 export interface GameOpts { seed?: number; fast: boolean; debug: boolean; muted: boolean }
 
 export class Game {
-  private g: CanvasRenderingContext2D;
+  private readonly g: CanvasRenderingContext2D;
   private w = 0; private h = 0; private dpr = 1; private unit = 1;
-  private input: Input;
-  private sfx = new Sfx();
-  private fx = new Fx();
-  private board = new Leaderboard();
+  private readonly input: Input;
+  private readonly sfx = new Sfx();
+  private readonly fx = new Fx();
+  private readonly board = new Leaderboard();
   private phase: Phase = 'attract';
   private phaseT = 0;
   private si = 0;
@@ -41,21 +41,22 @@ export class Game {
   private report: Report | null = null;
   private entry: Entry | null = null;
   private last = 0;
-  private rng: Rng;
-  private ui: Results;
+  private readonly rng: Rng;
+  private readonly ui: Results;
   private debug: boolean;
   private frames = 0; private fpsT = 0; private fps = 0; private rawHz = 0; private rawCount = 0;
   private frameMs = 0;
   private evtLag = 0; // smoothed: age of the freshest pointer sample when the frame starts
-  private demo = { x: 0, y: 0, tx: 0, ty: 0, t: 0, hitT: 0 };
+  private readonly demo = { x: 0, y: 0, tx: 0, ty: 0, t: 0, hitT: 0 };
   private opMsg = ''; private opMsgT = 0;
   private clearArmed = 0;
   private top: Entry[] = [];
   private runs = 0;
   private lastInput = 0;
   private hiddenAt = 0;
+  private introBeat = 0;
 
-  constructor(private cv: HTMLCanvasElement, uiRoot: HTMLElement, private opts: GameOpts) {
+  constructor(private readonly cv: HTMLCanvasElement, uiRoot: HTMLElement, private readonly opts: GameOpts) {
     this.g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
     this.rng = new Rng(opts.seed ?? (Date.now() & 0xffffffff));
     this.debug = opts.debug;
@@ -67,7 +68,8 @@ export class Game {
     this.input.onMove = () => { this.lastInput = performance.now(); };
     this.ui = new Results(uiRoot, this.board, {
       onNext: () => this.toAttract(),
-      onInteract: () => this.sfx.ui()
+      onInteract: () => this.sfx.ui(),
+      onStamp: () => { this.sfx.stamp(); this.fx.kick(5); }
     });
     this.board.onMsg = () => this.refreshTop();
     this.refreshTop();
@@ -213,7 +215,13 @@ export class Game {
       this.toAttract(); this.op('NO INPUT — RUN RESET'); return;
     }
     switch (this.phase) {
-      case 'intro': if (el > (fast ? 200 : 1700)) this.beginStage(now); break;
+      case 'intro': {
+        // three count-in ticks on the beat before each drill
+        const beat = Math.floor(el / 500);
+        if (!fast && beat > this.introBeat && beat <= 3) { this.introBeat = beat; this.sfx.tick(); }
+        if (el > (fast ? 200 : 1700)) { this.introBeat = 0; this.beginStage(now); }
+        break;
+      }
       case 'stage': this.stage!.update(now, dt); if (this.stage!.done) this.endStage(now); break;
       case 'outro':
         if (el > (fast ? 150 : 900)) {

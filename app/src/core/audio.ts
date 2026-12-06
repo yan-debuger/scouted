@@ -1,5 +1,5 @@
 /**
- * All sound is synthesised with Web Audio — no sample files, works offline, tiny.
+ * All sound is synthesized with Web Audio — no sample files, works offline, tiny.
  * A lookahead scheduler drives a light pulse track whose tempo rises stage by stage.
  */
 export class Sfx {

@@ -89,7 +89,7 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   // stat rows
   const rows: { label: string; value: string; sub: string; you: number; pro: number; proV: string }[] = [
     { label: 'REACTION', value: r.reactionMs ? `${r.reactionMs} ms` : '—', sub: `median of 5 · best ${r.reactionBest || '—'} ms · ${r.falseStarts} early · ${r.decoyHits} decoy`, you: r.reaction, pro: PRO_BASELINE.reaction, proV: `${PRO_BASELINE.reactionMs} ms` },
-    { label: 'FLICK', value: r.flickMs ? `${r.flickMs} ms` : '—', sub: `${Math.round(r.flickAcc * 100)}% accuracy · ${Math.round(r.flickPrecision * 100)}% centre precision`, you: r.flick, pro: PRO_BASELINE.flick, proV: `${PRO_BASELINE.flickMs} ms · ${Math.round(PRO_BASELINE.flickAcc * 100)}%` },
+    { label: 'FLICK', value: r.flickMs ? `${r.flickMs} ms` : '—', sub: `${Math.round(r.flickAcc * 100)}% accuracy · ${Math.round(r.flickPrecision * 100)}% center precision`, you: r.flick, pro: PRO_BASELINE.flick, proV: `${PRO_BASELINE.flickMs} ms · ${Math.round(PRO_BASELINE.flickAcc * 100)}%` },
     { label: 'TRACKING', value: `${Math.round(r.trackPct * 100)}%`, sub: 'time on target while firing a strafing target', you: r.track, pro: PRO_BASELINE.track, proV: `${Math.round(PRO_BASELINE.trackPct * 100)}%` }
   ];
   let y = 640;
@@ -125,7 +125,7 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   cropMarks(g, 18, 130, W - 36, H - 148, 22, '#8a8679');
 }
 
-/** One deterministic line from strongest + weakest lane. */
+/** One deterministic line built from the strongest and the weakest lane. */
 export function scoutNote(r: Report): string {
   const lanes = [['reaction', r.reaction], ['flick', r.flick], ['track', r.track]] as const;
   const best = [...lanes].sort((a, b) => b[1] - a[1])[0][0];
@@ -161,13 +161,17 @@ function drawQr(g: CanvasRenderingContext2D, url: string, x: number, y: number, 
 /** Compact payload for the QR link: the phone re-renders the card from it, no server needed. */
 export function encodeCard(r: Report, m: CardMeta): string {
   const p = [m.name, r.overall, r.reaction, r.flick, r.track, r.reactionMs, r.reactionBest, r.falseStarts, r.decoyHits, r.flickMs, Math.round(r.flickAcc * 100), Math.round(r.flickPrecision * 100), Math.round(r.trackPct * 100), r.role, r.roleLine, r.tier, m.rank, m.players, m.date, m.serial];
-  return btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bytes = new TextEncoder().encode(JSON.stringify(p));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function decodeCard(s: string): { r: Report; m: CardMeta } | null {
   try {
     const b = s.replace(/-/g, '+').replace(/_/g, '/');
-    const p = JSON.parse(decodeURIComponent(escape(atob(b)))) as (string | number)[];
+    const bin = atob(b);
+    const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))) as (string | number)[];
     const n = (i: number) => Number(p[i]) || 0;
     const r: Report = {
       overall: n(1), reaction: n(2), flick: n(3), track: n(4), reactionMs: n(5), reactionBest: n(6), falseStarts: n(7), decoyHits: n(8),

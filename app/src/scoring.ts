@@ -17,7 +17,7 @@ export interface Report {
   decoyHits: number;
   flickMs: number; // mean time-to-kill of hits, ms
   flickAcc: number; // hits / (hits + misses + timeouts)
-  flickPrecision: number; // 1 = dead centre, 0 = edge of target
+  flickPrecision: number; // 1 = dead center, 0 = edge of target
   trackPct: number; // 0..1 share of the stage spent firing on target
   reaction: number; flick: number; track: number; // 0..100 sub-scores
   overall: number; // 0..100
@@ -26,7 +26,7 @@ export interface Report {
   tier: string;
 }
 
-/** ILLUSTRATIVE pro baselines. Not measured from real players — labelled as such everywhere they appear. */
+/** ILLUSTRATIVE pro baselines. Not measured from real players — labeled as such everywhere they appear. */
 export const PRO_BASELINE = {
   reactionMs: 170,
   flickMs: 430,

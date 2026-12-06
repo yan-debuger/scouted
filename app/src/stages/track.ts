@@ -13,7 +13,7 @@ import type { Stage, StageCtx } from './types';
 export class Track implements Stage<TrackResult> {
   readonly id = 'track' as const;
   done = false;
-  private dur: number;
+  private readonly dur: number;
   private start = 0;
   private x = 0; private y = 0;
   private vx = 0;
@@ -92,7 +92,7 @@ export class Track implements Stage<TrackResult> {
       g.strokeStyle = this.on ? C.ice : C.dim;
       g.globalAlpha = this.on ? 0.9 : 0.35;
       g.lineWidth = (this.on ? 5 : 2) * unit;
-      // beam from a muzzle at bottom-centre, like a first-person weapon
+      // beam from a muzzle at bottom-center, like a first-person weapon
       g.beginPath(); g.moveTo(w / 2 + 60 * unit, h + 10); g.lineTo(input.x, input.y); g.stroke();
       g.globalAlpha = 1;
     }
