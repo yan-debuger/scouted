@@ -22,9 +22,11 @@ The first run (`20261206-0705-baseline`) flagged, among others:
 
 Fixes are in commit `09b0373`. The follow-up run (`20261206-0706-after-fixes`) shows what remains: CSS selectors that WebStorm cannot see being used (the classes are added from TypeScript at runtime) and icon paths that live in Vite's `public/` folder. Both are false positives, so we left them.
 
+**Third run (`20261206-1018-after-gemini-review`)**, after a round of design fixes: 28 findings. We fixed the real ones: British spellings in new comments and a drill-playing sequence duplicated across two end-to-end tests (now one `playDrills()` helper in `e2e/play.ts`). The rest are the same kinds of false positives as before (CSS classes set from TypeScript, test hooks only called from Playwright, public-folder icons) plus one intentional duplicate: the in-page bot carries its own copy of the seeded RNG because it is serialized into the page.
+
 **How to reproduce:** `scripts/webstorm-inspect.sh <label>` (WebStorm installed and closed; set `WEBSTORM_APP` if it is not in /Applications).
 
-## Junie (JetBrains coding agent) — unit tests for the leaderboard
+## Junie (JetBrains coding agent) — leaderboard tests and a tracking-drill feature
 
 **What:** Junie CLI 26.11.4, signed in with a JetBrains account on the free Junie Lite tier, run non-interactively (`junie --task ...`) with a step limit, in a throwaway git worktree so it could not touch the real checkout.
 
@@ -33,6 +35,8 @@ Fixes are in commit `09b0373`. The follow-up run (`20261206-0706-after-fixes`) s
 **Result:** Junie added `app/tests/leaderboard.test.ts` with six tests: day keys, sort order and ranks, renaming on one day only, 14-day pruning, the in-memory fallback when browser storage is full, and clearing today's board. It ran the suite once to check (all green), changed nothing else, and reported no bugs. We reviewed the file and merged it unchanged. 19 LLM calls, reported cost $0.00.
 
 **How to reproduce:** `scripts/junie.sh --max-steps=40 --task="$(cat docs/junie-runs/20261206-0840-leaderboard-tests/TASK.md)"` from `app/` (set `JUNIE` if `junie` is not on your PATH).
+
+**Second task (2026-12-06): a game-feel feature.** An outside review of the demo said the tracking drill gives no feedback when you drift off the target. We gave Junie a scoped spec: a pure `lockBroke()` helper, a particle burst, a quiet "slip" sound and a short flare-coloured stutter on the tracer when a held lock breaks, plus unit tests, without touching scoring or movement. It changed exactly the three allowed files, ran the type check and the full suite (25 tests pass), and we merged it after review with two cosmetic touches. 30 LLM calls, reported cost $0.00. Everything is archived in [`docs/junie-runs/20261206-1015-track-lock-feedback/`](junie-runs/20261206-1015-track-lock-feedback/).
 
 ## Other AI tools (for transparency)
 

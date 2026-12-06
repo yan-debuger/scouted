@@ -1,7 +1,7 @@
 import { buildReport } from '../src/scoring';
 
 /**
- * Simulated earlier players for the booth board (labelled as simulated in the video).
+ * Simulated earlier players for the booth board (labeled as simulated in the video).
  * Each one is a synthetic run with human-like spread (log-normal reaction, flick speed tied to accuracy,
  * tracking spread by skill) pushed through the real scoring code, so roles and tiers fall out naturally
  * instead of following a pattern.

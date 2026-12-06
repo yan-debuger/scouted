@@ -4,6 +4,11 @@ import type { Press } from '../core/input';
 import type { TrackResult } from '../scoring';
 import type { Stage, StageCtx } from './types';
 
+/** True on the frame a held, established lock (≥ 300 ms) slips off the target, at most once per 400 ms. (Written by Junie.) */
+export function lockBroke(wasOn: boolean, on: boolean, down: boolean, streakMs: number, sinceLastMs: number): boolean {
+  return wasOn && !on && down && streakMs >= 300 && sinceLastMs >= 400;
+}
+
 /**
  * TRACK — hold the mouse button and keep the crosshair on a strafing target.
  * The target strafes left/right (like a player ADAD-ing) with direction changes that get faster,
@@ -25,6 +30,7 @@ export class Track implements Stage<TrackResult> {
   private on = false;
   private sparkAcc = 0;
   private lockStreak = 0;
+  private lastLockBroke = -Infinity;
 
   constructor(private c: StageCtx) { this.dur = c.fast ? 3000 : 14000; }
 
@@ -58,11 +64,18 @@ export class Track implements Stage<TrackResult> {
     this.y = h / 2 + Math.sin(el / 900) * h * 0.16 + Math.sin(el / 370) * h * 0.04 * k;
 
     const dms = dt * 1000;
+    const wasOn = this.on;
+    const streakMs = this.lockStreak;
     this.total += dms;
     // The hit area is a little larger than the drawn disc: the eye judges "on it" by the edge, and a tight edge feels unfair.
     const inside = input.x >= 0 && Math.hypot(input.x - this.x, input.y - this.y) <= r * 1.15;
     if (input.down) this.held += dms;
     this.on = input.down && inside;
+    if (lockBroke(wasOn, this.on, input.down, streakMs, now - this.lastLockBroke)) {
+      fx.burst(this.x, this.y, 8, C.flare);
+      sfx.slip();
+      this.lastLockBroke = now;
+    }
     if (this.on) {
       this.onTarget += dms;
       this.lockStreak += dms;
@@ -94,15 +107,19 @@ export class Track implements Stage<TrackResult> {
       const dx = input.x - mx, dy = input.y - my, len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
       const w0 = 26 * unit, w1 = (this.on ? 8 : 3) * unit;
+      const flareBeam = now - this.lastLockBroke < 180;
+      const flareAlpha = 0.2 + 0.8 * (Math.sin(now / 9) > 0 ? 1 : 0);
       const grad = g.createLinearGradient(mx, my, input.x, input.y);
-      grad.addColorStop(0, this.on ? 'rgba(95,212,255,0.05)' : 'rgba(93,107,124,0)');
-      grad.addColorStop(1, this.on ? 'rgba(95,212,255,0.6)' : 'rgba(93,107,124,0.35)');
+      grad.addColorStop(0, flareBeam ? 'rgba(255,90,54,0.05)' : this.on ? 'rgba(95,212,255,0.05)' : 'rgba(93,107,124,0)');
+      grad.addColorStop(1, flareBeam ? 'rgba(255,90,54,0.6)' : this.on ? 'rgba(95,212,255,0.6)' : 'rgba(93,107,124,0.35)');
+      g.globalAlpha = flareBeam ? flareAlpha : 1;
       g.fillStyle = grad;
       g.beginPath();
       g.moveTo(mx + nx * w0, my + ny * w0); g.lineTo(input.x + nx * w1, input.y + ny * w1);
       g.lineTo(input.x - nx * w1, input.y - ny * w1); g.lineTo(mx - nx * w0, my - ny * w0); g.closePath(); g.fill();
       const flicker = 0.8 + 0.2 * Math.sin(now / 21);
-      g.strokeStyle = this.on ? C.chalk : C.dim; g.globalAlpha = (this.on ? 0.95 : 0.45) * flicker;
+      g.strokeStyle = flareBeam ? C.flare : this.on ? C.chalk : C.dim;
+      g.globalAlpha = flareBeam ? flareAlpha : (this.on ? 0.95 : 0.45) * flicker;
       g.lineWidth = (this.on ? 2.5 : 1.5) * unit;
       g.beginPath(); g.moveTo(mx, my); g.lineTo(input.x, input.y); g.stroke();
       if (this.on) { // impact bloom where the tracer meets the target
@@ -135,7 +152,7 @@ export class Track implements Stage<TrackResult> {
     g.restore();
     // live meter
     const pct = this.total > 0 ? this.onTarget / this.total : 0;
-    // top-centre, under the HUD, so the tracer from the bottom never crosses it
+    // top-center, under the HUD, so the tracer from the bottom never crosses it
     const bw = 360 * unit, bx = w / 2 - bw / 2, by = 150 * unit;
     g.fillStyle = C.ink3; g.fillRect(bx, by, bw, 12 * unit);
     g.fillStyle = C.ice; g.fillRect(bx, by, bw * pct, 12 * unit);

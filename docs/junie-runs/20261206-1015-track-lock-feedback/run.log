@@ -1,0 +1,92 @@
+Junie 26.11.4 (4231.3) (pid=66817): log file: ~/.junie/logs/log-2026-12-06_091648-pid-66817.log
+Authenticated successfully
+● Found "tests/**/*.test.ts" 
+tests/card.test.ts
+tests/leaderboard.test.ts
+tests/scoring.test.ts
+● Found "class Track|burst\(|lock|streak|draw\(" in src/stages
+src/stages/flick.ts [23—28]
+src/stages/flick.ts [58—62]
+src/stages/flick.ts [82—99]
+src/stages/flick.ts [107—111]
+src/stages/flick.ts [151—155]
+...
+10 files more
+● Found "class Sfx|miss\(|tone\(" in src/core
+src/core/audio.ts [3—7]
+src/core/audio.ts [43—47]
+src/core/audio.ts [72—97]
+src/core/audio.ts [139—143]
+● Found "**/*track*" 
+src/stages/track.ts
+● Opened file
+src/stages/track.ts
+The track implementation was opened for inspection; no changes were made.
+● Opened file
+src/core/audio.ts
+The audio implementation was opened for inspection; no changes were made.
+● Opened file
+tests/scoring.test.ts
+Inspected the existing scoring test conventions before adding targeted tests.
+● Opened file
+vitest.config.ts
+The Vitest configuration includes tests under the `tests` directory.
+● Opened file
+package.json
+The package configuration confirms Vitest is used for testing.
+● Found "flare\s*[:=]|export const C|class Fx|burst\(" in src/core
+src/core/fx.ts [4—8]
+src/core/fx.ts [31—35]
+src/core/rng.ts [12—16]
+src/core/theme.ts [1—4]
+src/core/theme.ts [8—12]
+● Found "burst\(" in src
+src/core/fx.ts [31—35]
+src/game.ts [276—280]
+src/stages/flick.ts [83—87]
+src/stages/flick.ts [95—99]
+src/stages/reaction.ts [79—83]
+● Edited files
+Created tests/track.test.ts
+Added tests covering lock-break detection and cases where it should remain false.
+! Running: npx vitest run tests/track.test.ts
+● npx vitest run tests/track.test.ts
+| RUN  v5.1.2 <worktree>/app
+| ...
+| Start at  10:17:22
+| Duration  85ms (transform 69%, import 16%, tests 8%, worker 6%)
+● Edited files
+Updated src/stages/track.ts
+Updated src/core/audio.ts
+Added lock-break detection with a brief flare burst and beam effect, plus a quieter slip sound. No review or test results were reported.
+! Running: npx tsc --noEmit -p .
+! Running: npx vitest run
+● npx tsc --noEmit -p .
+The TypeScript typecheck completed successfully with no errors.
+● npx vitest run
+| RUN  v5.1.2 <worktree>/app
+| ...
+| Start at  10:17:43
+| Duration  94ms (transform 62%, import 20%, tests 11%, worker 6%)
+The Vitest suite completed successfully: all 25 tests across 4 test files passed.
+! Running: git status --short && git diff -- src/stages/track.ts src/core/audio.ts && git diff --no-index /dev/null tests/track.test.ts
+● git status --short && git diff -- src/stages/track.ts src/core/audio.ts && git diff --no-index /dev/null tests/track.test.ts
+| M src/core/audio.ts
+| ...
+| +});
+| \ No newline at end of file
+● Edited files
+Updated tests/track.test.ts
+The trailing newline issue in the test file was corrected.
+● TASK RESULT
+Added lock-break feedback to the tracking drill with threshold/cooldown gating, flare particles, a brief stuttering tracer effect, and a quiet downward slip sound.
+### Changes
+- Exported pure `lockBroke()` and tested all true/false conditions in a Node-environment Vitest file.
+- Added lock-break visual/audio feedback without changing scoring or target movement.
+### Verification
+- `npx tsc --noEmit -p .` passed.
+- `npx vitest run` passed: 4 test files, 25 tests.
+# FILES
+Created tests/track.test.ts
+Updated src/stages/track.ts
+Updated src/core/audio.ts

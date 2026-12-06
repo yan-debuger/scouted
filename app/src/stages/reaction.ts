@@ -107,7 +107,7 @@ export class Reaction implements Stage<ReactionResult> {
   result(): ReactionResult { return { times: this.times, falseStarts: this.falseStarts, decoyHits: this.decoyHits }; }
   progress() { return this.i / this.trials; }
   probe() { return { state: this.s }; }
-  /** True while the whole screen is a bright signal colour: the HUD switches to dark ink so it stays readable. */
+  /** True while the whole screen is a bright signal color: the HUD switches to dark ink so it stays readable. */
   bright() { return this.s === 'signal' || this.s === 'decoy'; }
 
   draw(g: CanvasRenderingContext2D, now: number) {

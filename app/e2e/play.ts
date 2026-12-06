@@ -35,3 +35,14 @@ export async function playTrack(page: Page) {
   if (pressed) await page.mouse.up();
 }
 
+
+/** Plays the three drills from the moment the run starts until the card screen. */
+export async function playDrills(page: Page) {
+  await page.waitForFunction(() => (window as any).__scouted.stage() === 'reaction');
+  await playReaction(page);
+  await page.waitForFunction(() => (window as any).__scouted.stage() === 'flick');
+  await playFlick(page);
+  await page.waitForFunction(() => (window as any).__scouted.stage() === 'track');
+  await playTrack(page);
+  await page.waitForFunction(() => (window as any).__scouted.phase() === 'results');
+}

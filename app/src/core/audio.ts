@@ -86,6 +86,7 @@ export class Sfx {
     this.tone(110, 0.12, 'sine', 0.35, 50);
   }
   miss() { this.tone(180, 0.12, 'sawtooth', 0.08, 90); this.noise(0.06, 0.08, 600, 2); }
+  slip() { this.tone(280, 0.09, 'triangle', 0.035, 130); }
   early() { this.tone(140, 0.25, 'square', 0.12, 120); this.tone(147, 0.25, 'square', 0.1, 125); }
   stageClear() { [0, 0.07, 0.14].forEach((w, i) => this.tone(660 * Math.pow(1.26, i), 0.16, 'triangle', 0.12, undefined, w)); }
   reveal() {

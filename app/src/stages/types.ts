@@ -27,6 +27,6 @@ export interface Stage<R> {
   progress(): number;
   /** Test/debug hook: current target, if any. */
   probe(): { state: string; x?: number; y?: number; r?: number };
-  /** Optional: true while the stage fills the screen with a bright colour (HUD draws in dark ink). */
+  /** Optional: true while the stage fills the screen with a bright color (HUD draws in dark ink). */
   bright?(): boolean;
 }

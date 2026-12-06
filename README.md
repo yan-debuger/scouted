@@ -6,11 +6,11 @@ SCOUTED is a mouse-only aim combine built for an esports event booth. Players ru
 
 ![Attract screen](docs/screens/attract.png)
 
-*Screenshots are from automated test runs (a bot plays the real build), not from human players.*
-
 | Flick drill | Tracking drill | Scout card |
 |---|---|---|
 | ![Flick](docs/screens/flick.png) | ![Tracking](docs/screens/track.png) | ![Card](docs/screens/card.png) |
+
+<sub>Screenshots come from automated runs of the real build (a bot plays; the earlier board entries are simulated).</sub>
 
 ## Play
 
@@ -41,8 +41,9 @@ URL options: `?board=1` live leaderboard · `?mute=1` · `?debug=1` latency over
 2. **First load online, then go offline:** open the live build once while connected. The service worker caches everything, and the booth then runs with no Wi-Fi. (Or run `npm run preview` on the booth machine.)
 3. **Player screen:** open the game, press `Alt+Shift+F` for fullscreen.
 4. **Second monitor:** press `Alt+Shift+B` to open the live board window (or open `?board=1`), drag it to the second display, double-click for fullscreen. It updates instantly after each run, with no network.
-5. **One machine per board:** the live board syncs windows on the same computer and browser profile (BroadcastChannel + localStorage). Several booth PCs each keep their own board.
-6. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
+5. **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC, unattended.
+6. **One machine per board:** the live board syncs windows on the same computer and browser profile (BroadcastChannel + localStorage). Several booth PCs each keep their own board.
+7. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
 
 ### Operator hotkeys
 
@@ -78,7 +79,7 @@ SOAK_RUNS=50 npx playwright test soak
 ## Built with JetBrains tools
 
 - **WebStorm** headless inspections on every milestone; findings fixed and archived in `docs/jetbrains-runs/`.
-- **Junie** (JetBrains' coding agent, CLI) wrote the leaderboard unit tests; the run is archived in `docs/junie-runs/`.
+- **Junie** (JetBrains' coding agent, CLI) wrote the leaderboard unit tests and built the tracking drill's "lock broken" feedback with its tests; each run is archived in `docs/junie-runs/`.
 
 Details: [docs/jetbrains-usage.md](docs/jetbrains-usage.md).
 

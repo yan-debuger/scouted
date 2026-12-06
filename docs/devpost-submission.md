@@ -26,62 +26,45 @@ TypeScript · Vite · HTML5 Canvas · Web Audio API · Pointer Events · Broadca
 ## About the project
 
 ### Inspiration
-Fans at an esports booth spend more time in line than at the screen. We wanted the wait to give them something to take home: a 60-second "combine" like the ones scouts use, measuring the aim skills pros actually rely on, and ending in a card that says what kind of player you are.
+Fans at an esports booth spend more time in line than at the screen. We wanted the wait to give them something to take home: a 60-second "combine" like the ones scouts run, measuring the aim skills pros rely on, and ending in a card that says what kind of player you are.
 
 ### What it does
-- **One click starts a run.** There's no tutorial: each drill shows a one-line instruction.
-  1. **Reaction:** click the instant the screen turns blue. Orange decoys punish trigger-happy players, and early clicks are caught.
-  2. **Flick:** 14 targets spawn far from your crosshair. They shrink and expire faster as the drill goes on.
-  3. **Tracking:** hold the button and stay on a target that strafes like a player tapping A/D.
-- **Scouting card:** an overall score, a tier ("Academy Prospect", "Pro Ready"…), a projected role (Entry Fragger, Sniper, Anchor, Flex, or Rookie), and each drill compared against a pro baseline marked as illustrative. Players can sign it with three arcade letters, save it as a PNG, or scan a QR code to open it on their phone. No server is involved: the card is encoded in the link.
-- **Booth mode:**
-  - The game resets itself between players.
-  - A run is voided if the window is hidden or nobody touches the mouse for 15 s.
-  - Operator hotkeys clear the day's board, toggle fullscreen and mute, and show a latency overlay.
-  - The attract screen shows today's #1 with "Beat this score".
-- **Second-screen leaderboard (`?board=1`):** updates instantly on the same machine over BroadcastChannel and keeps a fresh board per day in localStorage. **It needs no Wi-Fi.** The whole game is a PWA: after one online load it runs fully offline, which an automated test checks.
+- **One click starts a run.** No tutorial; each drill shows a one-line instruction.
+  1. **Reaction:** click the instant the screen turns blue. Orange decoys and early clicks cost points.
+  2. **Flick:** 14 targets spawn far from your crosshair, shrinking and expiring faster as you go.
+  3. **Tracking:** hold fire on a target that strafes like a player tapping A/D.
+- **Scouting card:** overall score, tier, projected role (Entry Fragger, Sniper, Anchor, Flex, Rookie) and each drill against a pro baseline labelled illustrative. Sign it with three letters, save it as a PNG, or scan the QR code to open it on your phone. The card lives in the link, so there's no server.
+- **Second-screen leaderboard (`?board=1`):** updates the instant a run ends, shows when the booth is open, and flashes a full-width banner when someone takes #1. One board per day, kept in the browser.
+- **Built for an unattended booth:** it resets itself between players, voids abandoned runs, and runs fully offline after one online load (PWA). Operator hotkeys cover clearing the board, fullscreen and mute.
+- **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC with no staff needed.
 
 ### How we built it
-- **Engine and input:** a single 2D canvas and Web Audio. Every sound is synthesized, so there are no asset files. For low latency we use `pointerrawupdate` input, event timestamps, and stimulus timing from the first frame that actually paints the signal. The crosshair is a hardware cursor, and the canvas is `desynchronized`.
-- **Scoring:** pure, unit-tested functions. The curves, weights and illustrative baselines are documented in `docs/methodology.md`.
-- **Testing:**
-  - Playwright plays the full booth loop on every push, from start through the three drills, card, signing, PNG, phone link and live board update to auto-reset.
-  - A soak test checks memory over back-to-back runs.
-  - An offline test proves the service worker serves everything.
-  - GitHub Actions only deploys if all of it passes.
-- **JetBrains tools:**
-  - **WebStorm's headless inspector** reviewed the code at each milestone. It found a deprecated `escape`/`unescape` in the QR encoder, duplicated particle code, and sound effects that were never wired in. All were fixed, and the before/after reports are archived in the repo.
-  - **Junie** (JetBrains' coding agent, CLI) wrote the leaderboard unit tests. It ran headless with a step limit in a throwaway worktree, and we reviewed the result before merging. Its task, log, token usage, diff and our review are archived in the repo.
-- **AI workflow:** Claude (chat) designed and reviewed, Claude Code built and tested, WebStorm and Junie checked and contributed, and a human made the calls and handled accounts. The full story is in `docs/ai-workflow-story.md`.
+- **Architecture:** offline PWA → one canvas and a `requestAnimationFrame` loop → Web Audio (every sound synthesized, no files) → `BroadcastChannel` to the `?board=1` window → card data encoded in the URL behind the QR code.
+- **Honest timing:** `pointerrawupdate` input, the click's own event timestamp, and reaction time measured from the first frame that actually paints the signal.
+- **Scoring:** pure, unit-tested functions; curves, weights and the illustrative baselines are documented in `docs/methodology.md`.
+- **Testing:** on every push, Playwright plays the full booth loop (three drills, card, signing, PNG, phone link, live board, auto-reset) and checks that the build works offline; GitHub Actions deploys only if everything passes. In-page bot players at four skill levels and three screen sizes tune the difficulty (`docs/playtest-sim.md`).
+- **JetBrains tools:** WebStorm's headless inspector reviewed the code at each milestone and found real issues we fixed (a deprecated API in the QR encoder, duplicated particle code, sounds never wired in). Junie, JetBrains' coding agent, ran headless in a throwaway worktree on scoped tasks: it wrote the leaderboard tests and built the tracking drill's "lock broken" feedback with its tests. Every run, its log, token usage, diff and our review are archived in the repo.
+- **AI workflow:** Claude (chat) designed and reviewed, Claude Code built and tested, Gemini reviewed the video and visuals, WebStorm and Junie checked and contributed, and a human made the calls (`docs/ai-workflow-story.md`).
 
 ### Challenges we ran into
-- **Measuring reaction time honestly in a browser.** Timers fire before the frame is visible, so we time from the rAF timestamp of the first painted signal frame and use the click's own event timestamp.
-- **Playtesting a millisecond game with AI.** An LLM agent driving a browser takes seconds per action. We wrote in-page bot players with human-like reaction times, Fitts'-law flicks with scatter and corrections, and lagged tracking, then ran them at four skill levels and three screen sizes. They showed the tracking drill was too easy, and we made it harder (`docs/playtest-sim.md`).
-- **A single informal human test, in a tiny browser window,** scored 2 % on tracking even though the player said they held the button. We could not reproduce a lost hold, so we made the state impossible to miss:
-  - The game now shows "NOT FIRING" whenever the button is up.
-  - Targets keep a minimum size, and the tracking hit area is a little larger than the drawn disc.
-  - Small windows get a fullscreen button.
-  - The board records how long the button was held, so a missed hold can be told apart from missed aim.
-- **All-day booth stability:**
-  - The run state machine had to survive Enter presses on the card screen, full browser storage, players signing just after midnight, and mouse buttons released outside the window.
-  - An independent review pass found these edge cases.
-  - Each is fixed, and the Enter case has a regression test.
+- **Measuring reaction time honestly in a browser.** Timers fire before the frame is visible, so we time from the first painted signal frame and use the click's own event timestamp.
+- **Playtesting a millisecond game with AI.** An agent driving a browser takes seconds per action, so we wrote in-page bots with human reaction spread, Fitts'-law flicks along curved paths, and lagged, noisy tracking. They showed the tracking drill was too easy, and we made it harder.
+- **Players who don't know they've let go.** The tracking drill shows "NOT FIRING" the moment the button is up, targets never shrink below a playable size in small windows, and small windows get a fullscreen prompt.
+- **All-day stability:** Enter presses on the card screen, full browser storage, signing just after midnight and mouse releases outside the window all had to work; each is handled, and the Enter case has a regression test.
 
 ### Accomplishments that we're proud of
-- It runs fully offline, second screen included, and an automated test proves it.
-- The card looks like a real scouting report, yet it's honest: the pro baseline is labeled illustrative in print.
-- Every sound is synthesized live and nothing is downloaded at play time. The code is under 100 KB, and the whole game, fonts included, is under 1 MB.
-- Two JetBrains tools did small but real work in the loop, and every run is archived in the repo: WebStorm's inspector found issues we fixed, and Junie wrote the leaderboard tests.
+- Fully offline, second screen included, proven by an automated test.
+- A card that looks like a real scouting report and stays honest: the pro baseline is labelled illustrative in print.
+- Under 100 KB of code; the whole game, fonts included, is under 1 MB.
 
 ### What we learned
-- Small, checkable tasks are where coding agents shine: one precise task, a step limit, a throwaway copy, and a human-readable review before merging.
+- Coding agents shine on small, checkable tasks: one precise task, a step limit, a throwaway copy, and a review before merging.
 - In a reaction game, the hard part is measuring time correctly, not drawing the targets.
 
 ### What's next for SCOUTED
-- Playtests with real people at a booth, to tune the curves and the role thresholds. So far only bots and one informal human test have played it.
-- A small LAN hub so several booth PCs feed one leaderboard. Today the live board syncs windows on one machine (BroadcastChannel), so each PC has its own board.
-- An optional event theme pack (team colors, sponsor slot on the card) driven by a config file.
-- A printable card mode for a booth printer.
+- Playtests with real people at a booth to tune curves and role thresholds (so far: bots and one informal test).
+- A small LAN hub so several booth PCs share one board (today each PC has its own).
+- An event theme pack (colours, a sponsor slot on the card) and a printable card mode.
 
 ---
 
