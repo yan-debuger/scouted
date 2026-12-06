@@ -44,7 +44,7 @@ URL options: `?board=1` live leaderboard · `?mute=1` · `?debug=1` latency over
 3. **Player screen:** open the game, press `Alt+Shift+F` for fullscreen.
 4. **Second monitor:** press `Alt+Shift+B` to open the live board window (or open `?board=1`), drag it to the second display, double-click for fullscreen. It updates instantly after each run, with no network.
 5. **Throughput:** about 90 seconds per player including the card, so roughly 40 players an hour per PC, unattended.
-6. **Re-skin for your event:** edit `theme.json` in the deployed folder (no rebuild): `primary` and `accent` colours, `eventName` and a `presentedBy` line. They show on the start screen, the card and the board. Invalid values fall back to the defaults, and the reaction signal stays blue. Load the page twice while online so the new theme is cached for offline use. `?theme=name` loads `theme-name.json` instead, to keep several events side by side.
+6. **Re-skin for your event:** edit `theme.json` in the deployed folder (no rebuild): `primary` and `accent` colours, `eventName` and a `presentedBy` line. They show on the start screen, the card and the board. Invalid values fall back to the defaults, and the reaction signal stays blue. Load the page twice while online so the new theme is cached for offline use. `?theme=name` loads `theme-name.json` instead, to keep several events side by side; `?theme=demo` shows the bundled example (`theme-demo.json`, a made-up event).
 7. **One machine per board:** the live board syncs windows on the same computer and browser profile (BroadcastChannel + localStorage). Several booth PCs each keep their own board.
 8. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
 

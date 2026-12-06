@@ -1,0 +1,7 @@
+{
+  "_readme": "Example re-skin, loaded with ?theme=demo. Copy it to theme.json (or theme-<name>.json) and edit for your event. The event and club names here are made up.",
+  "primary": "#b48cff",
+  "accent": "#4dffa6",
+  "eventName": "Northside LAN 2027",
+  "presentedBy": "Your club here"
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <!--
+    SCOUTED demo video end card (HyperFrames + GSAP). The game's crosshair flicks along a curved path,
+    overshoots, corrects and locks onto the O of the wordmark; then the tagline and links come up.
+    Render: hyperframes check && hyperframes render --fps 60 --quality delivery -o ../../docs/demo/work/endcard.mp4
+    Length 5 s. The lock lands at 0.95 s (the video's sting and "SCOUTED." line are placed on it).
+  -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(assets/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+      @font-face { font-family: "Barlow Condensed"; font-weight: 800; src: url(assets/barlow-condensed-latin-800-normal.woff2) format("woff2"); }
+      @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(assets/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+      @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(assets/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+      :root { --ink: #0a0d12; --line: #223041; --dim: #7d8794; --chalk: #eae6da; --ice: #5fd4ff; --flare: #ff5a36; --volt: #e8ff4a; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--chalk); background: var(--ink); }
+      .clip { position: absolute; inset: 0; }
+      .grid { background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 60px 60px; }
+      /* Fixed layout so the O's centre is known without measuring: the wordmark is one line at a fixed left and baseline. */
+      #mark { position: absolute; left: 160px; top: 250px; height: 260px; font: 800 260px/260px "Barlow Condensed", sans-serif; letter-spacing: 0.01em; white-space: nowrap; display: flex; }
+      #mark span { display: inline-block; }
+      #tag { position: absolute; left: 164px; top: 548px; font: 600 46px "Barlow Condensed", sans-serif; color: var(--ice); letter-spacing: 0.06em; }
+      .row { position: absolute; left: 164px; font: 500 30px "JetBrains Mono", monospace; color: var(--chalk); }
+      .row b { color: var(--volt); font-weight: 700; }
+      #r1 { top: 660px; } #r2 { top: 712px; } #r3 { top: 764px; }
+      #small { position: absolute; left: 164px; top: 880px; font: 500 28px "JetBrains Mono", monospace; color: var(--dim); letter-spacing: 0.04em; }
+      #xh, #ring, #flash { position: absolute; left: 0; top: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
+      <div id="bg" class="clip grid" data-start="0" data-duration="5" data-track-index="0"></div>
+      <div id="scene" class="clip" data-start="0" data-duration="5" data-track-index="1">
+        <div id="mark"><span>S</span><span>C</span><span id="o">O</span><span>U</span><span>T</span><span>E</span><span>D</span></div>
+        <div id="tag">A 60-SECOND AIM COMBINE FOR ESPORTS EVENT BOOTHS</div>
+        <div id="r1" class="row"><b>PLAY</b>&nbsp; yan-debuger.github.io/scouted</div>
+        <div id="r2" class="row"><b>CODE</b>&nbsp; github.com/yan-debuger/scouted · MIT</div>
+        <div id="r3" class="row"><b>BUILT WITH</b>&nbsp; JetBrains WebStorm + Junie · TypeScript · Vite</div>
+        <div id="small">INDEPENDENT FAN PROJECT · PRO BASELINES ARE ILLUSTRATIVE, NOT REAL PLAYER DATA</div>
+        <!-- target ring that pops on the lock (the game's flick-target colours) -->
+        <svg id="ring" width="1920" height="1080" viewBox="0 0 1920 1080">
+          <circle id="ringC" cx="0" cy="0" r="120" fill="none" stroke="#e8ff4a" stroke-width="6" />
+        </svg>
+        <!-- the game's crosshair cursor, scaled up: four ice strokes on a dark outline, volt centre dot -->
+        <svg id="xh" width="200" height="200" viewBox="0 0 32 32">
+          <g stroke="#000" stroke-width="4" stroke-linecap="square"><path d="M16 3v9M16 20v9M3 16h9M20 16h9" /></g>
+          <g stroke="#5fd4ff" stroke-width="2" stroke-linecap="square"><path d="M16 3v9M16 20v9M3 16h9M20 16h9" /></g>
+          <circle cx="16" cy="16" r="1.6" fill="#e8ff4a" />
+        </svg>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      // Ink centre of the O, measured from a render of this layout with the font loaded (ink box x 413–522, y 300–485).
+      const O = { x: 467.5, y: 392.5 };
+      const XH = 100; // half the crosshair box
+      const tl = gsap.timeline({ paused: true });
+      const path = (t) => { // curved flick from lower right, overshoot, correct
+        const p0 = { x: 1500, y: 860 }, p1 = { x: O.x + 26, y: O.y - 14 };
+        const bend = 220, k = t;
+        const x = p0.x + (p1.x - p0.x) * k, y = p0.y + (p1.y - p0.y) * k - Math.sin(Math.PI * k) * bend;
+        return { x, y };
+      };
+      const st = { t: 0 };
+      const place = (x, y) => gsap.set("#xh", { x: x - XH, y: y - XH });
+      // initial states outside the paused timeline, so frame 0 already shows them
+      gsap.set(["#mark span", "#tag", ".row", "#small"], { opacity: 0 });
+      gsap.set("#ringC", { attr: { cx: O.x, cy: O.y, r: 40 }, opacity: 0 });
+      gsap.set("#xh", { opacity: 0 });
+      tl.fromTo("#bg", { opacity: 0 }, { opacity: 0.22, duration: 0.6 }, 0);
+      // flick: min-jerk-ish ease along the arc, 0.12 → 0.72 s
+      tl.to("#xh", { opacity: 1, duration: 0.08 }, 0.1);
+      tl.fromTo(st, { t: 0 }, { t: 1, duration: 0.6, ease: "power3.inOut", onUpdate: () => { const p = path(st.t); place(p.x, p.y); } }, 0.12);
+      // correction onto the O centre
+      tl.fromTo("#xh", { x: O.x + 26 - XH, y: O.y - 14 - XH }, { x: O.x - XH, y: O.y - XH, duration: 0.2, ease: "power2.out", immediateRender: false }, 0.75);
+      // lock at 0.95: the wordmark slams in, the O flashes volt, the ring pops outward
+      tl.fromTo("#mark span", { opacity: 0, y: 26, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.28, ease: "power4.out", stagger: { each: 0.035, from: 2 } }, 0.95);
+      tl.fromTo("#o", { color: "#e8ff4a" }, { color: "#eae6da", duration: 0.7, ease: "power2.in" }, 0.95);
+      tl.fromTo("#ringC", { attr: { r: 60 }, opacity: 1 }, { attr: { r: 210 }, opacity: 0, duration: 0.55, ease: "power2.out", immediateRender: false }, 0.95);
+      tl.fromTo("#xh", { scale: 1.25 }, { scale: 1, duration: 0.25, ease: "back.out(3)", immediateRender: false }, 0.95);
+      tl.to("#xh", { opacity: 0, duration: 0.4, ease: "power2.in" }, 1.6);
+      // copy
+      tl.fromTo("#tag", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.4, ease: "power3.out" }, 1.25);
+      tl.fromTo(".row", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.12 }, 1.6);
+      tl.fromTo("#small", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.85);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

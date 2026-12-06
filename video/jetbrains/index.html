@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <!--
+    SCOUTED demo video: the JetBrains slide (HyperFrames + GSAP), 9 s. Two real runs from the repo's archives
+    (docs/jetbrains-runs/, docs/junie-runs/), printed line by line while the narration names each tool:
+    WebStorm's headless inspector from 0.8 s, Junie from 3.6 s.
+    Render: hyperframes check && hyperframes render --fps 60 --quality delivery -o ../../docs/demo/work/jetbrains.mp4
+  -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(assets/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+      @font-face { font-family: "Barlow Condensed"; font-weight: 800; src: url(assets/barlow-condensed-latin-800-normal.woff2) format("woff2"); }
+      @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(assets/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+      @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(assets/jetbrains-mono-latin-700-normal.woff2) format("woff2"); }
+      :root { --ink: #0a0d12; --ink2: #111720; --line: #223041; --dim: #7d8794; --chalk: #eae6da; --ice: #5fd4ff; --volt: #e8ff4a; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--chalk); background: var(--ink); }
+      .clip { position: absolute; inset: 0; }
+      #hd { position: absolute; left: 110px; top: 96px; font: 600 36px "Barlow Condensed", sans-serif; letter-spacing: 0.12em; color: var(--ice); }
+      .col { position: absolute; top: 180px; width: 820px; }
+      #cl { left: 110px; } #cr { left: 990px; }
+      h2 { font: 800 88px/1 "Barlow Condensed", sans-serif; margin-bottom: 26px; }
+      h2 span { font: 600 34px "Barlow Condensed", sans-serif; color: var(--dim); letter-spacing: 0.06em; margin-left: 14px; }
+      .term { position: relative; background: var(--ink2); border-left: 5px solid var(--volt); padding: 26px 28px; height: 470px; overflow: hidden; }
+      .ln { font: 500 28px/1.6 "JetBrains Mono", monospace; white-space: pre; }
+      .ln b { color: var(--volt); font-weight: 700; }
+      .ln.cmd { color: var(--ice); }
+      .ln.ok { color: var(--volt); font-weight: 700; }
+      .path { margin-top: 18px; font: 500 28px "JetBrains Mono", monospace; color: var(--dim); letter-spacing: 0.04em; }
+      .caret { display: inline-block; width: 14px; height: 30px; background: var(--chalk); vertical-align: -4px; margin-left: 4px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="9" data-width="1920" data-height="1080">
+      <div id="scene" class="clip" data-start="0" data-duration="9" data-track-index="0">
+        <div id="hd">BUILT WITH JETBRAINS TOOLS · EVERY RUN ARCHIVED IN THE REPO</div>
+        <div id="cl" class="col">
+          <h2>WebStorm <span>inspect.sh, headless</span></h2>
+          <div class="term">
+            <div class="ln cmd l">$ scripts/webstorm-inspect.sh baseline</div>
+            <div class="ln l">39 findings in project files</div>
+            <div class="ln l"><b>JSDeprecatedSymbols</b> escape() in card.ts</div>
+            <div class="ln l"><b>DuplicatedCode</b> particle spawn, fx.ts</div>
+            <div class="ln l"><b>FieldCanBeMadeReadonly</b> ×6</div>
+            <div class="ln l"><b>JSUnusedGlobalSymbols</b> tick(), stamp()</div>
+            <div class="ln ok l">→ fixed in 09b0373, re-run archived</div>
+          </div>
+          <div class="path pl">docs/jetbrains-runs/</div>
+        </div>
+        <div id="cr" class="col">
+          <h2>Junie <span>coding agent, CLI</span></h2>
+          <div class="term">
+            <div class="ln cmd r">$ junie --task "unit tests for leaderboard"</div>
+            <div class="ln r"><b>Created</b> tests/leaderboard.test.ts (6)</div>
+            <div class="ln cmd r">$ junie --task "tracking: feedback when</div>
+            <div class="ln cmd r">    a held lock breaks, with tests"</div>
+            <div class="ln r"><b>Updated</b> stages/track.ts, core/audio.ts</div>
+            <div class="ln r"><b>Ran</b> tsc + vitest → 25 passing · $0.00</div>
+            <div class="ln ok r">→ reviewed, merged</div>
+          </div>
+          <div class="path pr">docs/junie-runs/</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      gsap.set(["#hd", ".col h2", ".ln", ".path"], { opacity: 0 });
+      tl.fromTo("#hd", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+      tl.fromTo("#cl h2", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.25);
+      tl.fromTo("#cr h2", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.45, ease: "power3.out" }, 0.45);
+      // terminal output: each line snaps in like printed output (short slide + fade), command lines a beat longer
+      const print = (sel, t0, gap) => gsap.utils.toArray(sel).forEach((el, i) => {
+        tl.fromTo(el, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.14, ease: "power2.out", immediateRender: false }, t0 + i * gap + (el.classList.contains("cmd") ? 0 : 0.12));
+      });
+      print("#cl .l", 0.8, 0.36);
+      print("#cr .r", 3.6, 0.4);
+      tl.fromTo(".pl", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.3);
+      tl.fromTo(".pr", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 6.6);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

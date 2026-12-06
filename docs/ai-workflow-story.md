@@ -35,9 +35,9 @@ The roles only talk through files in the repo: a handoff document, a running log
 ## Results so far
 
 - A playable, offline-capable booth game with a second-screen leaderboard, built and tested in one working session.
-- 19 unit tests (six of them written by Junie), 3 end-to-end tests (smoke, offline, soak), a simulated playtest across skill levels and screen sizes, and automated screenshots.
-- A demo video recorded by the same Playwright bot with the network switched off, then edited by script (narration, captions, end card).
-- Two archived WebStorm inspection runs and one archived Junie run.
+- 34 unit tests (twelve of them written by Junie), 5 end-to-end tests in the default suite (the full booth loop, offline, trackpad mode, challenge link and more) plus opt-in soak, layout and recording specs, a simulated playtest across skill levels and screen sizes, and automated screenshots.
+- A demo video played by the same Playwright bot with the network switched off. The page's clock is stepped exactly 1/60 s per captured frame, so the 60 fps footage has no dropped frames, and the game's own Web Audio is rendered on the same clock, so every sound lands on its frame. It is edited by script: narration from a local TTS model checked by speech recognition, an original music bed built from the game's synth voices, and a HyperFrames end card.
+- Three archived WebStorm inspection runs and two archived Junie runs.
 
 ## Still to come (will be updated honestly)
 
