@@ -67,6 +67,23 @@ test('record demo footage', async ({ browser }) => {
     }
   };
   const click = async () => { await g.mouse.down(); await g.mouse.up(); };
+  // Human-like flick: a curved ballistic move that overshoots a little, then a short corrective sub-movement.
+  const flickTo = async (x: number, y: number, ms: number) => {
+    const x0 = mx, y0 = my, dx = x - x0, dy = y - y0, d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d, px = -uy, py = ux;
+    const os = Math.min(38, d * (0.05 + Math.random() * 0.07));
+    const ex = x + ux * os + px * (Math.random() - 0.5) * 14, ey = y + uy * os + py * (Math.random() - 0.5) * 14;
+    const bend = (Math.random() < 0.5 ? -1 : 1) * d * (0.06 + Math.random() * 0.08);
+    const cx = (x0 + ex) / 2 + px * bend, cy = (y0 + ey) / 2 + py * bend;
+    const steps = Math.max(6, Math.round(ms * 0.78 / 12));
+    for (let i = 1; i <= steps; i++) {
+      const k = i / steps, t = k * k * k * (10 - 15 * k + 6 * k * k);
+      mx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * ex;
+      my = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * ey;
+      await g.mouse.move(mx, my); await sleep(g, ms * 0.78 / steps);
+    }
+    await glide(x, y, ms * 0.3);
+  };
 
   // 1 — attract: idle cursor drifting
   await g.mouse.move(mx, my);
@@ -94,7 +111,7 @@ test('record demo footage', async ({ browser }) => {
     if (p?.state === 'target') {
       await sleep(g, 90 + Math.random() * 60);
       const miss = i === 4;
-      await glide(p.x + (miss ? p.r * 2.2 : (Math.random() - 0.5) * p.r * 0.9), p.y + (Math.random() - 0.5) * p.r * 0.9, 170 + Math.random() * 90);
+      await flickTo(p.x + (miss ? p.r * 2.2 : (Math.random() - 0.5) * p.r * 0.9), p.y + (Math.random() - 0.5) * p.r * 0.9, 230 + Math.random() * 110);
       await click();
       if (miss) { await glide(p.x, p.y, 90); await click(); }
       i++;
@@ -106,11 +123,19 @@ test('record demo footage', async ({ browser }) => {
   await g.waitForFunction(() => (window as any).__scouted.stage() === 'track');
   mark('track');
   let pressed = false; const t0 = Date.now();
+  // Human-like tracking: aim at where the target was ~90 ms ago plus a guess of its motion, with hand noise,
+  // so direction changes cost a moment of drift, as they do for people.
+  const hist: { t: number; x: number; y: number }[] = [];
+  let nx = 0, ny = 0;
   while ((await hook(g, 'stage')) === 'track') {
     const p: any = await hook(g, 'probe');
     if (p?.x !== undefined) {
-      const wob = Math.sin((Date.now() - t0) / 230) * p.r * 0.7;
-      mx += (p.x + wob - mx) * 0.55; my += (p.y - my) * 0.55;
+      const now = Date.now(); hist.push({ t: now, x: p.x, y: p.y });
+      while (hist.length > 2 && hist[1].t < now - 90) hist.shift();
+      const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1.t - h0.t);
+      const tx = h0.x + (h1.x - h0.x) / dt * 60, ty = h0.y + (h1.y - h0.y) / dt * 60;
+      nx += -nx * 0.1 + (Math.random() - 0.5) * p.r * 0.18; ny += -ny * 0.1 + (Math.random() - 0.5) * p.r * 0.12;
+      mx += (tx + nx - mx) * 0.5; my += (ty + ny - my) * 0.5;
       await g.mouse.move(mx, my);
       if (!pressed && Date.now() - t0 > 500) { await g.mouse.down(); pressed = true; }
     }
