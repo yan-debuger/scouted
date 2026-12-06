@@ -59,7 +59,8 @@ export class Track implements Stage<TrackResult> {
 
     const dms = dt * 1000;
     this.total += dms;
-    const inside = input.x >= 0 && Math.hypot(input.x - this.x, input.y - this.y) <= r;
+    // The hit area is a little larger than the drawn disc: the eye judges "on it" by the edge, and a tight edge feels unfair.
+    const inside = input.x >= 0 && Math.hypot(input.x - this.x, input.y - this.y) <= r * 1.15;
     if (input.down) this.held += dms;
     this.on = input.down && inside;
     if (this.on) {

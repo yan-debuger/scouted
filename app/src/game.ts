@@ -81,9 +81,20 @@ export class Game {
       if (document.hidden) { this.sfx.beam(false, 0); this.sfx.setPulse(0); this.hiddenAt = performance.now(); }
       else if (this.hiddenAt && performance.now() - this.hiddenAt > 2000 && this.phase !== 'attract' && this.phase !== 'results') { this.toAttract(); this.op('RUN VOID — WINDOW WAS HIDDEN'); }
     });
+    // Small window (a judge in a browser tab, a laptop on a trackpad): offer fullscreen before the run.
+    this.fsBtn.type = 'button'; this.fsBtn.className = 'btn fs-hint'; this.fsBtn.hidden = true;
+    this.fsBtn.textContent = 'SMALL WINDOW · GO FULLSCREEN';
+    this.fsBtn.addEventListener('click', () => { this.sfx.unlock(); this.sfx.ui(); void document.documentElement.requestFullscreen?.(); });
+    document.body.append(this.fsBtn);
+    document.addEventListener('fullscreenchange', () => this.updateFsHint());
     this.resize();
     this.demo.x = this.demo.tx = this.w * 0.75; this.demo.y = this.demo.ty = this.h * 0.4;
     requestAnimationFrame((t) => { this.last = t; this.loop(t); });
+  }
+
+  private readonly fsBtn = document.createElement('button');
+  private updateFsHint() {
+    this.fsBtn.hidden = !(this.phase === 'attract' && Math.min(this.w, this.h) < 600 && document.fullscreenEnabled && !document.fullscreenElement);
   }
 
   private refreshTop() { this.top = this.board.list().slice(0, 5); }
@@ -93,6 +104,7 @@ export class Game {
     this.w = window.innerWidth; this.h = window.innerHeight;
     this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr);
     this.unit = Math.max(0.5, Math.min(this.w / 1600, this.h / 900));
+    this.updateFsHint();
   }
 
   private ctx(): StageCtx {
@@ -100,7 +112,7 @@ export class Game {
   }
 
   // ───────── flow ─────────
-  private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.introBeat = 0; this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
+  private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.introBeat = 0; this.updateFsHint(); this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
 
   start() {
     this.lastInput = performance.now();
@@ -297,8 +309,10 @@ export class Game {
   }
 
   private drawAttract(g: CanvasRenderingContext2D, now: number) {
-    const u = this.unit, w = this.w, h = this.h;
+    // Narrow windows: shrink the attract layout below the global floor so the title and copy fit the width.
+    const u = Math.min(this.unit, this.w / 1000), w = this.w, h = this.h;
     const x = 90 * u;
+    const tk = Math.min(1, u / 0.8); // letter-spacing shrinks with it on narrow windows only
     // demo crosshair + ghost target (only while there is no #1 card to show on the right)
     const d = this.demo;
     g.save();
@@ -312,24 +326,24 @@ export class Game {
     g.moveTo(cx, cy - r * 1.6); g.lineTo(cx, cy - r * 0.5); g.moveTo(cx, cy + r * 0.5); g.lineTo(cx, cy + r * 1.6); g.stroke();
     g.restore();
 
-    text(g, 'BOOTH COMBINE · REACTION · FLICK · TRACKING', x, 150 * u, { size: 22 * u, weight: 700, color: C.ice, track: 6 });
-    text(g, 'SCOUTED', x - 8 * u, 330 * u, { size: 230 * u, weight: 800, color: C.chalk, track: 4 });
+    text(g, 'BOOTH COMBINE · REACTION · FLICK · TRACKING', x, 150 * u, { size: 22 * u, weight: 700, color: C.ice, track: 6 * tk });
+    text(g, 'SCOUTED', x - 8 * u, 330 * u, { size: 230 * u, weight: 800, color: C.chalk, track: 4 * tk });
     text(g, 'Sixty seconds. Three drills. Your own pro scouting card.', x, 400 * u, { size: 36 * u, weight: 500, color: C.chalk, alpha: 0.85 });
     const pulse = 0.55 + 0.45 * Math.sin(now / 260);
     g.fillStyle = C.volt;
     g.fillRect(x, 470 * u, 520 * u, 84 * u);
-    text(g, 'CLICK ANYWHERE TO START', x + 260 * u, 526 * u, { size: 38 * u, weight: 800, color: C.ink, align: 'center', track: 3, alpha: 0.7 + 0.3 * pulse });
+    text(g, 'CLICK ANYWHERE TO START', x + 260 * u, 526 * u, { size: 38 * u, weight: 800, color: C.ink, align: 'center', track: 3 * tk, alpha: 0.7 + 0.3 * pulse });
     text(g, 'Mouse only · no tutorial needed', x, 600 * u, { size: 22 * u, family: F.mono, weight: 400, color: C.dim });
 
     // today's board
     const bx = x, by = h - 250 * u;
-    text(g, `TODAY'S TOP PROSPECTS · ${dayKey()}`, bx, by, { size: 22 * u, weight: 700, color: C.dim, track: 4 });
+    text(g, `TODAY'S TOP PROSPECTS · ${dayKey()}`, bx, by, { size: 22 * u, weight: 700, color: C.dim, track: 4 * tk });
     if (!this.top.length) text(g, 'No prospects yet — be the first on the board.', bx, by + 48 * u, { size: 30 * u, weight: 600, color: C.chalk });
     this.top.forEach((e, i) => {
       const yy = by + (44 + i * 36) * u;
       text(g, `${i + 1}`, bx, yy, { size: 26 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.dim });
-      text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 });
-      text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 });
+      text(g, e.name || '---', bx + 44 * u, yy, { size: 28 * u, weight: 800, color: C.chalk, track: 3 * tk });
+      text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 * tk });
       text(g, String(e.overall), bx + 520 * u, yy, { size: 28 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.chalk, align: 'right' });
     });
     if (this.top.length) this.drawTopPanel(g, this.top[0], now);
