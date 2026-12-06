@@ -24,7 +24,7 @@ SCOUTED is a 60-second, mouse-only "combine" for an esports event booth. A playe
 
 ### 03 Tracking (14 s)
 - The player holds the mouse button and keeps the crosshair on a target that strafes left and right like a player tapping A/D.
-- Strafe speed rises from 260 to 560 px/s (scaled); direction changes come faster as the drill goes on (every 1.0–1.5 s at the start, every 0.38–0.7 s at the end), with a little acceleration on each change and a slow vertical drift.
+- Strafe speed rises from 280 to 640 px/s (scaled) and the target shrinks from radius 40 to 22; direction changes come faster as the drill goes on (every 1.0–1.5 s at the start, every 0.38–0.7 s at the end), with a little acceleration on each change and a slow vertical drift.
 - **Metric:** share of the whole drill spent *firing and on target*. Not holding the button counts as off target, which is how a real spray works. Whenever the button is not held, the screen says "HOLD CLICK ON TARGET / NOT FIRING", and the leaderboard entry records the share of the drill the button was held, so a missed hold can be told apart from a missed aim.
 
 ## Measurement details (latency)

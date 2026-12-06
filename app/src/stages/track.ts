@@ -36,14 +36,14 @@ export class Track implements Stage<TrackResult> {
     this.nextFlip = now + 900;
   }
 
-  private radius(k: number) { return lerp(46, 28, k) * this.c.hit; }
+  private radius(k: number) { return lerp(40, 22, k) * this.c.hit; }
 
   update(now: number, dt: number) {
     const { w, h, unit, rng, input, sfx, fx } = this.c;
     const el = now - this.start;
     const k = clamp(el / this.dur);
     if (el >= this.dur) { this.done = true; sfx.beam(false, 0); return; }
-    const speed = lerp(260, 560, k) * unit;
+    const speed = lerp(280, 640, k) * unit;
     if (now >= this.nextFlip) {
       this.dir = -this.dir;
       this.nextFlip = now + rng.range(lerp(1000, 380, k), lerp(1500, 700, k));
