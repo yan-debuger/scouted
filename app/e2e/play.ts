@@ -6,7 +6,7 @@ export const hook = <T>(page: Page, fn: string) => page.evaluate((f) => (window 
 export async function playReaction(page: Page) {
   while ((await hook<string | null>(page, 'stage')) === 'reaction') {
     const p = await hook<Probe>(page, 'probe');
-    if (p?.state === 'signal') await page.mouse.click(800, 450);
+    if (p?.state === 'signal') { await page.waitForTimeout(130); await page.mouse.click(800, 450); } // <100 ms counts as anticipation
     await page.waitForTimeout(16);
   }
 }

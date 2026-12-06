@@ -43,9 +43,15 @@ export class Input {
     el.addEventListener('lostpointercapture', up);
     el.addEventListener('wheel', (e) => this.onWheel(Math.sign(e.deltaY)), opts);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', () => { if (this.down) { this.down = false; this.onUp({ x: this.x, y: this.y, t: performance.now(), button: 0 }); } });
   }
 
   private move(e: PointerEvent) {
+    // Button released outside the window without an up event: don't leave it stuck for the next player.
+    if (this.down && e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      this.down = false;
+      this.onUp({ x: e.clientX, y: e.clientY, t: e.timeStamp, button: 0 });
+    }
     this.x = e.clientX; this.y = e.clientY; this.rawEvents++; this.lastMoveT = e.timeStamp;
     this.onMove(this.x, this.y, e.timeStamp);
   }

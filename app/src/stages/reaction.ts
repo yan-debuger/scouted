@@ -61,14 +61,19 @@ export class Reaction implements Stage<ReactionResult> {
   private record(ms: number, now: number) {
     this.times.push(ms);
     this.lastMs = ms;
+    this.retries = 0;
     this.s = 'show'; this.t0 = now;
   }
 
   press(p: Press) {
     const { sfx, fx, w, h } = this.c;
+    if (this.s === 'signal' && p.t - (this.onset > 0 ? this.onset : this.t0) < 100) {
+      // Under 100 ms is anticipation, not reaction: treat it as a false start.
+      this.falseStart(); return;
+    }
     if (this.s === 'signal') {
       const onset = this.onset > 0 ? this.onset : this.t0;
-      const ms = Math.max(80, p.t - onset);
+      const ms = p.t - onset;
       this.record(ms, performance.now());
       const q = Math.max(0, Math.min(1, (400 - ms) / 240));
       sfx.hit(q);
@@ -83,15 +88,18 @@ export class Reaction implements Stage<ReactionResult> {
       fx.float(w / 2, h / 2 + 90, 'DECOY  −8', C.flare);
       this.s = 'early'; this.t0 = performance.now();
     } else if (this.s === 'wait') {
-      this.falseStarts++;
-      sfx.early();
-      fx.kick(6);
-      this.retries++;
-      // Bound the run: after 3 false starts in a trial, count it and move on.
-      if (this.retries >= 3) { this.retries = 0; this.record(600, performance.now()); return; }
-      this.s = 'early'; this.t0 = performance.now();
+      this.falseStart();
     }
-    if (this.s === 'show') this.retries = 0;
+  }
+
+  private falseStart() {
+    this.falseStarts++;
+    this.c.sfx.early();
+    this.c.fx.kick(6);
+    this.retries++;
+    // Bound the run: after 3 false starts in a trial, count it and move on.
+    if (this.retries >= 3) { this.record(600, performance.now()); return; }
+    this.s = 'early'; this.t0 = performance.now();
   }
 
   release() {}

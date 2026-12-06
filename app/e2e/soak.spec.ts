@@ -25,7 +25,13 @@ test(`soak: ${RUNS} consecutive players without reload`, async ({ page }) => {
     await page.waitForFunction(() => (window as any).__scouted.stage() === 'track');
     await playTrack(page);
     await page.waitForFunction(() => (window as any).__scouted.phase() === 'results');
-    await page.getByRole('button', { name: 'NEXT PLAYER' }).click();
+    if (i % 2) await page.getByRole('button', { name: 'NEXT PLAYER' }).click();
+    else {
+      // Regression: Enter on the card must return to attract, not start a run for nobody.
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      expect(await hook(page, 'phase')).toBe('attract');
+    }
     if (i === 0) firstHeap = await heap();
   }
   const count = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('scouted.board.'))!)!).length);

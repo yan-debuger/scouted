@@ -131,6 +131,8 @@ export class Sfx {
   private schedule() {
     if (!this.ctx || this.bpm <= 0) return;
     const spb = 60 / this.bpm / 2; // eighth notes
+    // After throttling or a long pause, skip missed beats instead of firing them all at once.
+    if (this.nextBeat < this.t) this.nextBeat = this.t + 0.02;
     while (this.nextBeat < this.t + 0.12) {
       const when = this.nextBeat - this.t;
       const b = this.beat % 8;

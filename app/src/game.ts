@@ -55,6 +55,7 @@ export class Game {
   private lastInput = 0;
   private hiddenAt = 0;
   private introBeat = 0;
+  private topT = 0;
 
   constructor(private readonly cv: HTMLCanvasElement, uiRoot: HTMLElement, private readonly opts: GameOpts) {
     this.g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
@@ -77,7 +78,7 @@ export class Game {
     window.addEventListener('keydown', (e) => this.key(e));
     // If the booth window loses visibility mid-run (operator alt-tabbed), the run is void: reset cleanly.
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.sfx.beam(false, 0); this.hiddenAt = performance.now(); }
+      if (document.hidden) { this.sfx.beam(false, 0); this.sfx.setPulse(0); this.hiddenAt = performance.now(); }
       else if (this.hiddenAt && performance.now() - this.hiddenAt > 2000 && this.phase !== 'attract' && this.phase !== 'results') { this.toAttract(); this.op('RUN VOID — WINDOW WAS HIDDEN'); }
     });
     this.resize();
@@ -99,7 +100,7 @@ export class Game {
   }
 
   // ───────── flow ─────────
-  private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
+  private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.introBeat = 0; this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
 
   start() {
     this.lastInput = performance.now();
@@ -168,7 +169,7 @@ export class Game {
     const op = e.altKey && e.shiftKey;
     if (e.code === 'Escape' && this.phase !== 'attract') { this.toAttract(); this.op('RUN ABORTED'); return; }
     if (!op) {
-      if (this.phase === 'attract' && (e.code === 'Space' || e.code === 'Enter')) this.start();
+      if (this.phase === 'attract' && (e.code === 'Space' || e.code === 'Enter') && performance.now() - this.phaseT > 600) this.start();
       return;
     }
     e.preventDefault();
@@ -219,7 +220,7 @@ export class Game {
         // three count-in ticks on the beat before each drill
         const beat = Math.floor(el / 500);
         if (!fast && beat > this.introBeat && beat <= 3) { this.introBeat = beat; this.sfx.tick(); }
-        if (el > (fast ? 200 : 1700)) { this.introBeat = 0; this.beginStage(now); }
+        if (el > (fast ? 200 : 1700)) this.beginStage(now);
         break;
       }
       case 'stage': this.stage!.update(now, dt); if (this.stage!.done) this.endStage(now); break;
@@ -231,7 +232,11 @@ export class Game {
         }
         break;
       case 'results': this.ui.tick(now); break;
-      case 'attract': this.updateDemo(now, dt); break;
+      case 'attract':
+        this.updateDemo(now, dt);
+        // pick up the midnight rollover (and any outside change) while idling
+        if (now - this.topT > 5000) { this.topT = now; this.refreshTop(); }
+        break;
     }
   }
 

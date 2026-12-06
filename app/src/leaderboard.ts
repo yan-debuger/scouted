@@ -15,6 +15,7 @@ export interface Entry {
   role: Role;
   tier: string;
   ts: number;
+  day: string; // board the entry belongs to (stays correct across midnight)
 }
 
 export type BoardMsg = { type: 'entry'; entry: Entry } | { type: 'rename'; id: string; name: string } | { type: 'clear'; day: string } | { type: 'live'; stage: string };
@@ -29,7 +30,7 @@ export function dayKey(d = new Date()): string {
 }
 
 function safeGet(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
-function safeSet(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* full or blocked: board still works in memory */ } }
+function safeSet(key: string, v: string): boolean { try { localStorage.setItem(key, v); return true; } catch { return false; } }
 
 export class Leaderboard {
   private chan: BroadcastChannel | null = null;
@@ -47,6 +48,9 @@ export class Leaderboard {
   }
 
   list(day = dayKey()): Entry[] {
+    // This window's own writes win: if localStorage is full or blocked, memory is the truth.
+    const m = this.mem.get(day);
+    if (m) return m;
     const raw = safeGet(PREFIX + day);
     if (raw) {
       try { const v = JSON.parse(raw) as Entry[]; if (Array.isArray(v)) return v; } catch { /* corrupt: start fresh */ }
@@ -58,17 +62,18 @@ export class Leaderboard {
     list.sort((a, b) => b.overall - a.overall || a.ts - b.ts);
     if (list.length > KEEP) list.length = KEEP;
     this.mem.set(day, list);
-    safeSet(PREFIX + day, JSON.stringify(list));
+    const json = JSON.stringify(list);
+    if (!safeSet(PREFIX + day, json)) { this.prune(3); safeSet(PREFIX + day, json); }
     this.prune();
   }
 
   /** Keep only the last 14 days so storage never fills up on a long event. */
-  private prune() {
+  private prune(keepDays = 14) {
     try {
       const keys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PREFIX)) keys.push(k); }
       keys.sort();
-      while (keys.length > 14) localStorage.removeItem(keys.shift()!);
+      while (keys.length > keepDays) localStorage.removeItem(keys.shift()!);
     } catch { /* ignore */ }
   }
 
@@ -77,9 +82,9 @@ export class Leaderboard {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       name, overall: r.overall, reaction: r.reaction, flick: r.flick, track: r.track,
       reactionMs: r.reactionMs, flickMs: r.flickMs, flickAcc: r.flickAcc, trackPct: r.trackPct,
-      role: r.role, tier: r.tier, ts: Date.now()
+      role: r.role, tier: r.tier, ts: Date.now(), day: dayKey()
     };
-    const day = dayKey();
+    const day = e.day;
     const list = this.list(day);
     list.push(e);
     this.save(day, list);
@@ -87,8 +92,7 @@ export class Leaderboard {
     return e;
   }
 
-  rename(id: string, name: string) {
-    const day = dayKey();
+  rename(id: string, name: string, day = dayKey()) {
     const list = this.list(day);
     const e = list.find((x) => x.id === id);
     if (!e) return;
@@ -97,8 +101,8 @@ export class Leaderboard {
     this.post({ type: 'rename', id, name });
   }
 
-  rank(id: string): number {
-    const i = this.list().findIndex((x) => x.id === id);
+  rank(id: string, day = dayKey()): number {
+    const i = this.list(day).findIndex((x) => x.id === id);
     return i < 0 ? 0 : i + 1;
   }
 

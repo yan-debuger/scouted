@@ -75,8 +75,13 @@ export class Results {
         this.active = Math.min(2, this.active + 1);
         this.commit();
       } else if (e.code === 'Backspace') {
-        this.letters[this.active] = -1; this.active = Math.max(0, this.active - 1); this.commit();
-      } else if (e.code === 'Enter') this.hooks.onNext();
+        if (this.letters[this.active] < 0 && this.active > 0) this.active--;
+        this.letters[this.active] = -1; this.commit();
+      } else if (e.code === 'Enter') {
+        // swallow it so the attract screen doesn't also see Enter and start a run for nobody
+        e.preventDefault(); e.stopImmediatePropagation();
+        this.hooks.onNext();
+      }
     });
   }
 
@@ -103,24 +108,26 @@ export class Results {
   private commit() {
     this.touch();
     this.slots.forEach((b, i) => { b.textContent = this.letters[i] < 0 ? '_' : LETTERS[this.letters[i]]; b.classList.toggle('on', i === this.active); });
-    if (this.entry) this.board.rename(this.entry.id, this.name());
+    if (this.entry) this.board.rename(this.entry.id, this.name(), this.entry.day);
     this.render(1);
   }
 
   /** Link that re-renders this card on a phone (used for the QR code). */
   link(): string {
     if (!this.report) return '';
-    const list = this.board.list();
-    const rank = this.entry ? this.board.rank(this.entry.id) : 0;
-    return `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial })}`;
+    const day = this.entry?.day ?? dayKey();
+    const list = this.board.list(day);
+    const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
+    return `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: day, serial: this.serial })}`;
   }
 
   private meta(): CardMeta {
-    const list = this.board.list();
-    const rank = this.entry ? this.board.rank(this.entry.id) : 0;
+    const day = this.entry?.day ?? dayKey();
+    const list = this.board.list(day);
+    const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
     // QR only when a phone could actually open it: online and served over https (the deployed build).
     const qrUrl = navigator.onLine && location.protocol === 'https:' ? this.link() : undefined;
-    return { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial, qrUrl };
+    return { name: this.name(), rank, players: list.length, date: day, serial: this.serial, qrUrl };
   }
 
   private render(reveal: number) {
@@ -133,7 +140,7 @@ export class Results {
   show(r: Report, e: Entry, idleMs: number) {
     this.report = r; this.entry = e; this.idleMs = idleMs;
     this.letters = [-1, -1, -1]; this.active = 0;
-    this.serial = this.board.list().length;
+    this.serial = this.board.list(e.day).length;
     this.slots.forEach((b, i) => { b.textContent = '_'; b.classList.toggle('on', i === 0); });
     this.root.hidden = false;
     this.revealStart = performance.now(); this.revealDone = false;
