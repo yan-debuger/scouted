@@ -12,7 +12,7 @@ SCOUTED is a mouse-only aim combine built for an esports event booth. Players ru
 
 ## Play
 
-- **Live build:** _link added after deployment_
+- **Live build:** https://yan-debuger.github.io/scouted/ (leaderboard: https://yan-debuger.github.io/scouted/?board=1)
 - One click anywhere starts. No tutorial: each drill shows a one-line instruction.
   1. **Reaction**: click the instant the screen turns blue. Don't click the orange decoys.
   2. **Flick**: snap to each target and click it. Targets shrink and expire faster as you go.

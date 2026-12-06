@@ -20,8 +20,9 @@ describe('card QR payload', () => {
     expect(back.r.flickAcc).toBeCloseTo(r.flickAcc, 2);
   });
   it('survives non-ASCII text and rejects garbage', () => {
-    const s = encodeCard({ ...r, roleLine: 'Füße — ✓' }, { name: 'ABC', rank: 0, players: 0, date: 'x', serial: 0 });
-    expect(decodeCard(s)!.r.roleLine).toBe('Füße — ✓');
+    const s = encodeCard(r, { name: 'ÄB✓', rank: 0, players: 0, date: '2026-01-02', serial: 0 });
+    expect(decodeCard(s)!.m.name).toBe('ÄB✓');
+    expect(decodeCard(s)!.r.roleLine.length).toBeGreaterThan(10);
     expect(decodeCard('%%%not-base64')).toBeNull();
   });
   it('scout note names a strength', () => {

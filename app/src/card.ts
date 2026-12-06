@@ -4,7 +4,7 @@
  */
 import qrcode from 'qrcode-generator';
 import { C, cropMarks, F, font, text } from './core/theme';
-import { PRO_BASELINE, type Report } from './scoring';
+import { PRO_BASELINE, ROLE_LINES, tierFor, type Report } from './scoring';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -114,15 +114,15 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
 
   // footer
   const fy = H - 118;
-  g.fillStyle = C.paperInk; g.fillRect(P, fy - 22, W - 2 * P, 2);
+  g.fillStyle = C.paperInk; g.fillRect(P, fy - 22, W - 2 * P - (m.qrUrl ? 170 : 0), 2);
   if (m.rank > 0) text(g, `#${m.rank}`, P, fy + 48, { size: 64, family: MONO, weight: 700, color: C.paperInk });
   text(g, m.rank > 0 ? `TODAY · OF ${m.players}` : 'PRACTICE RUN', m.rank > 0 ? P + 140 : P, fy + 22, { size: 22, weight: 700, color: '#6f6a5f', track: 4 });
   text(g, 'BOOTH COMBINE', m.rank > 0 ? P + 140 : P, fy + 50, { size: 22, weight: 700, color: '#6f6a5f', track: 4 });
-  const noteX = m.qrUrl ? W - P - 150 : W - P;
+  const noteX = m.qrUrl ? W - P - 172 : W - P;
   text(g, '*Pro baseline values are illustrative,', noteX, fy + 22, { size: 18, family: MONO, weight: 400, color: '#5b5a55', align: 'right' });
   text(g, 'not real player data.', noteX, fy + 46, { size: 18, family: MONO, weight: 400, color: '#5b5a55', align: 'right' });
   text(g, 'Inspired by competitive FPS · original art', noteX, fy + 70, { size: 18, family: MONO, weight: 400, color: '#8a8679', align: 'right' });
-  if (m.qrUrl) drawQr(g, m.qrUrl, W - P - 128, fy - 8, 128);
+  if (m.qrUrl) drawQr(g, m.qrUrl, W - P - 150, fy - 40, 150);
 
   cropMarks(g, 18, 130, W - 36, H - 148, 22, '#8a8679');
 }
@@ -160,9 +160,12 @@ function drawQr(g: CanvasRenderingContext2D, url: string, x: number, y: number, 
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
 }
 
+const ROLES: Report['role'][] = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX'];
+
 /** Compact payload for the QR link: the phone re-renders the card from it, no server needed. */
 export function encodeCard(r: Report, m: CardMeta): string {
-  const p = [m.name, r.overall, r.reaction, r.flick, r.track, r.reactionMs, r.reactionBest, r.falseStarts, r.decoyHits, r.flickMs, Math.round(r.flickAcc * 100), Math.round(r.flickPrecision * 100), Math.round(r.trackPct * 100), r.role, r.roleLine, r.tier, m.rank, m.players, m.date, m.serial];
+  // Kept short so the QR stays scannable off a screen: role line and tier are re-derived on the phone.
+  const p = [m.name, r.overall, r.reaction, r.flick, r.track, r.reactionMs, r.reactionBest, r.falseStarts, r.decoyHits, r.flickMs, Math.round(r.flickAcc * 100), Math.round(r.flickPrecision * 100), Math.round(r.trackPct * 100), ROLES.indexOf(r.role), m.rank, m.players, m.date.replace(/-/g, ''), m.serial];
   const bytes = new TextEncoder().encode(JSON.stringify(p));
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -178,8 +181,10 @@ export function decodeCard(s: string): { r: Report; m: CardMeta } | null {
     const r: Report = {
       overall: n(1), reaction: n(2), flick: n(3), track: n(4), reactionMs: n(5), reactionBest: n(6), falseStarts: n(7), decoyHits: n(8),
       flickMs: n(9), flickAcc: n(10) / 100, flickPrecision: n(11) / 100, trackPct: n(12) / 100,
-      role: String(p[13]) as Report['role'], roleLine: String(p[14]), tier: String(p[15])
+      role: ROLES[n(13)] ?? 'FLEX', roleLine: '', tier: tierFor(n(1))
     };
-    return { r, m: { name: String(p[0]).slice(0, 3), rank: n(16), players: n(17), date: String(p[18]), serial: n(19) } };
+    r.roleLine = ROLE_LINES[r.role];
+    const d = String(p[16]);
+    return { r, m: { name: String(p[0]).slice(0, 3), rank: n(14), players: n(15), date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, serial: n(17) } };
   } catch { return null; }
 }

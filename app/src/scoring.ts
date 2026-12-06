@@ -71,7 +71,7 @@ export function tierFor(overall: number): string {
   return 'WARMING UP';
 }
 
-const ROLE_LINES: Record<Role, string> = {
+export const ROLE_LINES: Record<Role, string> = {
   'ENTRY FRAGGER': 'First through the door. Wins the first duel on pure reaction.',
   SNIPER: 'Long-range precision. Snaps to heads and lands the shot.',
   ANCHOR: 'Holds the line. Smooth crosshair, never lets a strafe escape.',
