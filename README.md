@@ -1,0 +1,85 @@
+# SCOUTED
+
+**Sixty seconds. Three drills. Your own pro scouting card.**
+
+SCOUTED is a mouse-only aim combine built for an esports event booth. Players run three short drills (reaction, flick, tracking) and get a printed-style scouting card with a projected role, a tier and today's rank. A second monitor shows a live daily leaderboard. Everything runs offline in the browser.
+
+![Attract screen](docs/screens/attract.png)
+
+| Flick drill | Tracking drill | Scout card |
+|---|---|---|
+| ![Flick](docs/screens/flick.png) | ![Tracking](docs/screens/track.png) | ![Card](docs/screens/card.png) |
+
+## Play
+
+- **Live build:** _link added after deployment_
+- One click anywhere starts. No tutorial: each drill shows a one-line instruction.
+  1. **Reaction**: click the instant the screen turns blue. Don't click the orange decoys.
+  2. **Flick**: snap to each target and click it. Targets shrink and expire faster as you go.
+  3. **Tracking**: hold click and stay on the strafing target.
+- At the end you get your card. Sign it with three arcade letters (optional), save it as PNG, or scan the QR code on the deployed build to open it on your phone.
+
+## Run locally
+
+Requires Node.js 20.19+ (tested with Node 26).
+
+```bash
+cd app
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in app/dist (PWA, works offline)
+npm run preview    # serve the build on http://localhost:4173
+```
+
+URL options: `?board=1` live leaderboard · `?mute=1` · `?debug=1` latency overlay · `?seed=N` deterministic run · `?fast=1` short timings for tests.
+
+## Booth setup
+
+1. **Machine:** any laptop or PC with a mouse; a high-refresh monitor is a plus. Use Chrome or Edge.
+2. **First load online, then go offline:** open the live build once while connected. The service worker caches everything, and the booth then runs with no Wi-Fi. (Or run `npm run preview` on the booth machine.)
+3. **Player screen:** open the game, press `Alt+Shift+F` for fullscreen.
+4. **Second monitor:** press `Alt+Shift+B` to open the live board window (or open `?board=1`), drag it to the second display, double-click for fullscreen. It updates instantly after each run, with no network.
+5. **New day, new board:** the board is keyed by the machine's local date, so it rolls over at midnight by itself.
+
+### Operator hotkeys
+
+| Keys | Action |
+|---|---|
+| `Esc` | Abort the current run, back to attract screen |
+| `Alt+Shift+K` (twice) | Clear today's board |
+| `Alt+Shift+B` | Open the leaderboard window |
+| `Alt+Shift+F` | Toggle fullscreen |
+| `Alt+Shift+M` | Mute / unmute |
+| `Alt+Shift+D` | Debug overlay (fps, input rate, input age) |
+| `Alt+Shift+H` | Show hotkey help |
+
+Between players the game resets itself: 45 s idle on the card screen (or "Next player"), and a run is voided if nobody touches the mouse for 15 s.
+
+## How it works
+
+- **Stack:** TypeScript, Vite, a single 2D canvas, Web Audio (every sound is synthesized, no audio files), `vite-plugin-pwa` for offline. Fonts (Barlow Condensed, JetBrains Mono, both OFL) are bundled.
+- **Low latency:** `pointerrawupdate` input, event timestamps, stimulus timed from the first painted frame, hardware crosshair cursor, `desynchronized` canvas.
+- **Leaderboard:** `localStorage` per day + `BroadcastChannel` between windows. No server, no accounts, no personal data (three letters at most).
+- **Scoring and roles:** see [docs/methodology.md](docs/methodology.md). The pro baseline on the card is **illustrative, not real player data**, and the card says so.
+
+## Tests
+
+```bash
+cd app
+npm test                           # unit tests (scoring, card payload)
+npx playwright install chromium    # once
+npx playwright test smoke offline  # full booth loop + offline PWA
+SOAK_RUNS=50 npx playwright test soak
+```
+
+## Built with JetBrains tools
+
+See [docs/jetbrains-usage.md](docs/jetbrains-usage.md) for where and how JetBrains tools were used.
+
+## Originality
+
+SCOUTED is an independent fan project inspired by competitive FPS. All names, art, sounds and UI are original. It uses no team, league or game trademarks or assets.
+
+## License
+
+[MIT](LICENSE)
