@@ -9,6 +9,7 @@ SCOUTED was built by a small "studio" of AI roles, with one human approving the 
 - **Designer / reviewer (Claude, chat):** read the hackathon rules, picked the concept (a 60-second aim combine that ends in a scouting card), wrote the spec and a step-by-step handoff file, and reviews each milestone.
 - **Builder (Claude Code, an agentic coding tool):** turned the handoff into code, tests and docs, and logged every finished step in a shared project log, so the designer could review without reading a chat transcript.
 - **Independent reviewer (JetBrains WebStorm):** ran the IDE's full inspection suite from the command line on every milestone. It is a different tool with different rules, so it catches things the AI that wrote the code does not.
+- **Second coding agent (JetBrains Junie):** given narrow, reviewable tasks from the command line, in a throwaway copy of the repo, with the result checked before it was merged.
 - **Human:** owns accounts, money and final calls: signing in to services, choosing where to deploy, recording and posting the video.
 
 The roles only talk through files in the repo: a handoff document, a running log, test results and inspection reports. Nothing depends on one chat session's memory, so any session can pick the work up cold.
@@ -21,17 +22,21 @@ The roles only talk through files in the repo: a handoff document, a running log
 
 **3. A fresh reviewer with no stake in the code.** After the polish pass, the builder handed the source to a separate AI agent with no context except the files and a list of things to look for (state-machine bugs, timing, multi-window races, all-day booth stability). It found eight real bugs the tests had not: pressing Enter on the card started a run for nobody, an entry could vanish if browser storage was full, a player signing their card just after midnight lost their name, clicks under 100 ms were credited as an "elite" reaction instead of a guess, and a mouse button released outside the window could stay "held" for the next player. All were fixed in one commit (`bf5e5d7`), and the Enter bug got a regression test.
 
-**4. The log is the memory.** Every step ends with one dated line in the project log: what was built, what was decided, what is waiting on the human. When a decision would change the game (for example, asking for initials *after* the run instead of before it), the builder wrote it down and left it for the designer to confirm.
+**4. Agents hand each other small, checkable jobs.** Junie got one precise task: write unit tests for the offline leaderboard without touching the source. It ran headless with a step limit in a throwaway git worktree, ran the test suite once to check itself, and finished with 19 model calls on the free tier. The builder read the tests, found them sound, and merged them unchanged. The task, log, token usage, diff and review are all archived in `docs/junie-runs/`.
 
-**5. Honest numbers.** The card compares players with a "pro baseline". No real player data was available, so the baseline is illustrative and the card says so in print. The methodology doc lists every scoring curve, and they are unit-tested.
+**5. Bots for timing, humans for the rest.** An LLM agent clicking through a browser takes seconds per action, so it can't playtest a reaction game. The human playtested once, and that run surfaced a problem: playing in a small window, they held the button through the tracking drill and scored 2 %. Automated runs could not reproduce a lost hold, so the game now makes the state visible: it says "NOT FIRING" whenever the button is up and records how long it was held. After that, playtesting moved to simulated players: an in-page bot with human-like reaction times, Fitts'-law flicks with scatter and corrections, and lagged tracking, at four skill levels and three screen sizes. It showed the tracking drill was too easy (the average simulated player spent 68–76 % on target), and the drill was made harder. The human's time is kept for what only a human can do: accounts, sign-ins and final calls.
+
+**6. The log is the memory.** Every step ends with one dated line in the project log: what was built, what was decided, what is waiting on the human. When a decision would change the game (for example, asking for initials *after* the run instead of before it), the builder wrote it down and left it for the designer to confirm.
+
+**7. Honest numbers.** The card compares players with a "pro baseline". No real player data was available, so the baseline is illustrative and the card says so in print. The methodology doc lists every scoring curve, and they are unit-tested.
 
 ## Results so far
 
 - A playable, offline-capable booth game with a second-screen leaderboard, built and tested in one working session.
-- 12 unit tests, 3 end-to-end tests (smoke, offline, soak), automated screenshots and a draft demo video recorded by the same Playwright bot.
-- Two archived WebStorm inspection runs showing the issues found and fixed.
+- 19 unit tests (six of them written by Junie), 3 end-to-end tests (smoke, offline, soak), a simulated playtest across skill levels and screen sizes, and automated screenshots.
+- A demo video recorded by the same Playwright bot with the network switched off, then edited by script (narration, captions, end card).
+- Two archived WebStorm inspection runs and one archived Junie run.
 
 ## Still to come (will be updated honestly)
 
-- Junie (JetBrains' coding agent) is installed and scriptable; once it is signed in, we plan to give it narrow, reviewable tasks and archive its output.
-- Real playtests with people, to tune the difficulty curve and the pro baseline markers.
+- Playtests with real people at a booth, to tune the difficulty curve and decide on the open questions in `docs/playtest-sim.md`.

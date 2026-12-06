@@ -66,7 +66,7 @@ Between players the game resets itself: 45 s idle on the card screen (or "Next p
 
 ```bash
 cd app
-npm test                           # unit tests (scoring, card payload)
+npm test                           # unit tests (scoring, card payload, leaderboard)
 npx playwright install chromium    # once
 npx playwright test smoke offline  # full booth loop + offline PWA
 SOAK_RUNS=50 npx playwright test soak
@@ -74,7 +74,10 @@ SOAK_RUNS=50 npx playwright test soak
 
 ## Built with JetBrains tools
 
-See [docs/jetbrains-usage.md](docs/jetbrains-usage.md) for where and how JetBrains tools were used.
+- **WebStorm** headless inspections on every milestone; findings fixed and archived in `docs/jetbrains-runs/`.
+- **Junie** (JetBrains' coding agent, CLI) wrote the leaderboard unit tests; the run is archived in `docs/junie-runs/`.
+
+Details: [docs/jetbrains-usage.md](docs/jetbrains-usage.md).
 
 ## Originality
 

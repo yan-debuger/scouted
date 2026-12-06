@@ -24,9 +24,15 @@ Fixes are in commit `808980d`. The follow-up run (`20261206-0706-after-fixes`) s
 
 **How to reproduce:** `scripts/webstorm-inspect.sh <label>` (WebStorm installed and closed; set `WEBSTORM_APP` if it is not in /Applications).
 
-## Junie (JetBrains coding agent) — planned, not yet used
+## Junie (JetBrains coding agent) — unit tests for the leaderboard
 
-Junie CLI 26.11.4 is installed and scriptable (`junie --task "..."`). It needs a JetBrains account sign-in before it can run, which has not happened yet. Once it is signed in we plan to use it for focused, reviewable tasks (code review of a module, extra unit tests) and to archive each run's command and output under `docs/junie-runs/`. This section will be updated with what it actually did, or removed if it is not used.
+**What:** Junie CLI 26.11.4, signed in with a JetBrains account on the free Junie Lite tier, run non-interactively (`junie --task ...`) with a step limit, in a throwaway git worktree so it could not touch the real checkout.
+
+**Task (2026-12-06):** write Vitest unit tests for `src/leaderboard.ts`, the offline daily leaderboard, without changing any source file. The exact task text, command, full log, JSON output with token usage, the diff and our review are archived in [`docs/junie-runs/20261206-0840-leaderboard-tests/`](junie-runs/20261206-0840-leaderboard-tests/).
+
+**Result:** Junie added `app/tests/leaderboard.test.ts` with six tests: day keys, sort order and ranks, renaming on one day only, 14-day pruning, the in-memory fallback when browser storage is full, and clearing today's board. It ran the suite once to check (all green), changed nothing else, and reported no bugs. We reviewed the file and merged it unchanged. 19 LLM calls, reported cost $0.00.
+
+**How to reproduce:** `scripts/junie.sh --max-steps=40 --task="$(cat docs/junie-runs/20261206-0840-leaderboard-tests/TASK.md)"` from `app/` (set `JUNIE` if `junie` is not on your PATH).
 
 ## Other AI tools (for transparency)
 

@@ -71,7 +71,8 @@ The card draws an orange marker for a "pro baseline": 170 ms reaction, 430 ms fl
 
 ## Testing
 
-- `npm test`: Vitest unit tests for the scoring curves, roles, tiers and the QR card payload.
+- `npm test`: Vitest unit tests for the scoring curves, roles, tiers, the QR card payload and the offline leaderboard (the leaderboard tests were written by JetBrains Junie, see `docs/jetbrains-usage.md`).
+- `PLAYTEST=1 npx playwright test playtest`: simulated players at four skill levels and three screen sizes (see `docs/playtest-sim.md`).
 - `npx playwright test smoke`: plays a full run in Chromium (start → three drills → card → sign → PNG download → phone card link → live board update → auto-reset).
 - `npx playwright test offline`: proves the game and board load from the service worker with the network off.
 - `SOAK_RUNS=50 npx playwright test soak`: long-run booth stability.

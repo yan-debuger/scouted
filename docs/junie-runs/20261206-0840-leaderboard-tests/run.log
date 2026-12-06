@@ -1,0 +1,51 @@
+Junie 26.11.4 (4231.3) (pid=48680): log file: ~/.junie/logs/log-2026-12-06_074055-pid-48680.log
+Authenticated successfully
+● Found "**/*leaderboard*" 
+src/leaderboard.ts
+● Found "tests/**/*" 
+tests/card.test.ts
+tests/scoring.test.ts
+● Opened file
+src/leaderboard.ts
+The leaderboard implementation was opened for inspection as part of preparing focused unit tests; no changes or test results were reported.
+● Opened file
+vitest.config.ts
+Vitest is configured to run test files in the tests directory.
+● Found "export (interface|type) Report|interface Report|type Report" in src
+src/card.ts [5—9]
+src/game.ts [9—13]
+src/scoring.ts [11—15]
+● Opened file
+tests/scoring.test.ts
+Existing Vitest patterns were reviewed to guide creation of leaderboard tests with valid fixtures and deterministic date coverage.
+● Opened file
+tests/card.test.ts
+Existing tests use Vitest and build report fixtures with `buildReport`; the requested file was opened to check testing patterns.
+● Opened file
+package.json
+The package configuration includes Vitest and provides a script to run the test suite.
+● Opened file
+src/scoring.ts
+The scoring module was opened for review; no changes were made.
+● Edited files
+Created tests/leaderboard.test.ts
+Added six tests for the offline daily leaderboard, covering date formatting, sorting and ranks, day-specific renaming, storage pruning, memory fallback, and clearing today’s board. No production files were changed.
+! Running: npx vitest run
+● npx vitest run
+| RUN  v5.1.2 <worktree>/app
+| ...
+| Start at  08:41:40
+| Duration  105ms (transform 70%, import 15%, tests 9%, worker 6%)
+The complete Vitest suite passed: all 19 tests across 3 test files succeeded.
+● TASK RESULT
+Added `tests/leaderboard.test.ts` with coverage for date keys, ordering and ranking, day-specific renames, 14-day pruning, storage-write failure fallback, and clearing today’s board.
+### Changes
+- Stubbed `localStorage`, `window`, and `BroadcastChannel` in the test file.
+- Used fake system time and in-memory storage for deterministic checks.
+### Verification
+- `npx vitest run` — 3 test files and 19 tests passed.
+### Notes
+- No source changes were made; no leaderboard issue was observed.
+# FILES
+Created tests/leaderboard.test.ts
+exit 0
