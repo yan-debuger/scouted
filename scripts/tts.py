@@ -6,7 +6,7 @@ Usage: python tts.py lines.json out_dir      (writes out_dir/<id>.wav and out_di
        lines.json = [{"id": "n1", "text": "..."}, ...]
 Env: TTS_MODEL, TTS_VOICE, TTS_INSTRUCT, STT_MODEL.
 """
-import difflib, json, os, re, sys
+import difflib, json, os, re, sys, wave
 import mlx.core as mx
 from mlx_audio.tts.generate import generate_audio
 from mlx_audio.tts.utils import load_model as load_tts
@@ -45,6 +45,10 @@ def main():
                 path = os.path.join(out, f'{prefix}_000.wav')
             heard = stt.generate(path).text.strip()
             score = difflib.SequenceMatcher(None, words(ln['text']), words(heard)).ratio()
+            with wave.open(path) as wf:
+                secs = wf.getnframes() / wf.getframerate()
+            if secs / max(1, len(words(ln['text']))) > 0.5:  # long hesitations: a natural read is ~0.35 s/word
+                score -= 0.2
             if score > best[0]:
                 best = (score, path, heard)
             if score >= 0.95:

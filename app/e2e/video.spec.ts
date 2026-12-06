@@ -130,14 +130,14 @@ test('record demo footage', async ({ browser }) => {
     for (let k = 0; k < n; k++) { await click(); await sleep(g, 40); }
   }
   mark('signed');
-  await sleep(g, 700);
+  await sleep(g, 5000); // let the booth screen show the new name before saving
   const save = g.locator('[data-act=save]');
   const sb = await save.boundingBox();
   await glide(sb!.x + sb!.width / 2, sb!.y + sb!.height / 2, 400);
   const dl = g.waitForEvent('download');
   mark('save'); await click();
   await (await dl).saveAs(`${OUT}/card.png`);
-  await sleep(g, 2500);
+  await sleep(g, 7500);
 
   // 8 — next player → attract
   const next = g.locator('[data-act=next]');

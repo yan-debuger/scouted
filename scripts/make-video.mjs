@@ -26,13 +26,14 @@ mkdirSync(WORK, { recursive: true });
 const T = JSON.parse(readFileSync(join(RAW, 'timeline.json'), 'utf8'));
 
 // ---- Edit decision list (seconds in the source footage) ----
-const A = { src: 'game', from: 6.0, to: T.next - 0.9 }; // attract → drills → card, signed, saved
-const B = { src: 'board', from: T.results - 1.2 - T.boardOffset, to: T.signed + 2.4 - T.boardOffset }; // second screen updating live
-const C = { src: 'game', from: T.next - 0.9, to: T.end }; // next player → attract
+const A = { from: 6.0, to: T.results + 4.2 }; // attract → three drills → card revealed (full screen)
+const B = { from: T.results + 4.2, to: T.next - 0.9 }; // split screen: player signs and saves | booth board updates live
+const C = { from: T.next - 0.9, to: T.end }; // next player → attract
+const JB = 10.5; // JetBrains tools slide
 const END = 5.5;
 const lenA = A.to - A.from, lenB = B.to - B.from, lenC = C.to - C.from;
 const at = (srcT) => srcT - A.from; // source time in A → output time
-const oB = lenA, oC = lenA + lenB, oEnd = lenA + lenB + lenC, total = oEnd + END;
+const oB = lenA, oC = oB + lenB, oJ = oC + lenC, oEnd = oJ + JB, total = oEnd + END;
 
 // ---- Narration (script: docs/video-script.md) ----
 const lines = [
@@ -41,9 +42,11 @@ const lines = [
   { id: 'n3', at: at(T.reaction) + 0.2, text: 'Drill one: pure reaction. Click the instant the screen turns blue. Jump the gun, and it counts against you.' },
   { id: 'n4', at: at(T.flick) + 0.2, text: 'Drill two: flicks. Targets flash in far away. Speed and precision both matter.' },
   { id: 'n5', at: at(T.track) + 0.2, text: 'Drill three: tracking. Stay on a strafing target, and keep firing.' },
-  { id: 'n6', at: at(T.results) + 0.3, text: 'Then you get your scouting report: reaction, flick and tracking, against illustrative pro baselines, a projected role, and a card you can sign and save.' },
-  { id: 'n7', at: oB + 0.3, text: "A second screen shows today's top prospects. It updates live, and this whole run was recorded with the network switched off." },
-  { id: 'n8', at: oC + 0.4, text: 'It resets itself for the next player. Built with JetBrains WebStorm and Junie. SCOUTED.' }
+  { id: 'n6', at: at(T.results) + 0.3, text: 'Then your scouting report: each drill against an illustrative pro baseline, a projected role, and a card to sign and save.' },
+  { id: 'n7', at: oB + 0.3, text: 'The second screen updates live as the player signs. No server, no Wi-Fi. This whole run was recorded offline.' },
+  { id: 'n8', at: oC + 0.3, text: 'Then it resets itself for the next player.' },
+  { id: 'n9', at: oJ + 0.4, text: "Along the way, JetBrains WebStorm's inspector reviewed every milestone, and Junie, JetBrains' coding agent, wrote the leaderboard tests." },
+  { id: 'n10', at: oEnd + 0.5, text: 'SCOUTED. Sixty seconds to find out what kind of player you are.' }
 ];
 const probe = (f) => { try { execFileSync(FF, ['-hide_banner', '-i', f], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return e.stderr.toString(); } return ''; };
 if (TTS === 'qwen') {
@@ -90,10 +93,24 @@ html,body{margin:0;width:1920px;height:1080px;background:transparent;overflow:hi
 .end .tag{font:600 46px B;color:#5fd4ff;letter-spacing:.06em;margin:18px 0 56px}
 .end .row{font:500 30px M;color:#eae6da;margin:8px 0}.end .row b{color:#e8ff4a;font-weight:700}
 .end .small{font:500 20px M;color:#7d8794;margin-top:56px;letter-spacing:.08em}
+.split .lab{position:absolute;top:226px;font:500 22px M;letter-spacing:.12em;color:#eae6da}
+.split .l{left:16px;border-left:4px solid #e8ff4a;padding-left:12px}.split .r{left:960px;border-left:4px solid #5fd4ff;padding-left:12px}
+.split .note{position:absolute;top:822px;left:960px;font:500 20px M;letter-spacing:.1em;color:#ff5a36}
+.jb{position:absolute;inset:0;background:#0a0d12;color:#eae6da;padding:110px 120px;box-sizing:border-box}
+.jb .hd{font:600 34px B;letter-spacing:.12em;color:#5fd4ff;margin-bottom:48px}
+.jb .cols{display:flex;gap:56px}.jb .col{flex:1}
+.jb h2{font:800 84px/1 B;margin:0 0 26px}.jb h2 span{font:600 32px B;color:#7d8794;letter-spacing:.06em;margin-left:14px}
+.jb .term{font:500 25px/1.75 M;background:#111720;border-left:4px solid #e8ff4a;padding:28px 32px;min-height:340px}
+.jb .term b{color:#e8ff4a;font-weight:700}
+.jb p{font:500 22px M;color:#7d8794;letter-spacing:.08em}
 `;
+const jbHtml = `<div class="jb"><div class="hd">BUILT WITH JETBRAINS TOOLS · EVERY RUN ARCHIVED IN THE REPO</div><div class="cols">
+<div class="col"><h2>WebStorm <span>inspect.sh, headless</span></h2><div class="term">$ scripts/webstorm-inspect.sh baseline<br>39 findings in project files<br><b>JSDeprecatedSymbols</b> escape()/unescape() in card.ts<br><b>DuplicatedCode</b> particle spawn in fx.ts<br><b>FieldCanBeMadeReadonly</b> ×6<br><b>JSUnusedGlobalSymbols</b> tick(), stamp() never wired in<br>→ fixed in 09b0373, re-run archived</div><p>docs/jetbrains-runs/</p></div>
+<div class="col"><h2>Junie <span>coding agent, CLI</span></h2><div class="term">$ junie --max-steps=40 --task "write unit tests<br>&nbsp;&nbsp;for src/leaderboard.ts; don't touch src/"<br><b>Created</b> tests/leaderboard.test.ts (6 tests)<br><b>Ran</b> npx vitest run → all passing<br>19 model calls · Junie Lite · $0.00<br>→ reviewed, merged unchanged</div><p>docs/junie-runs/</p></div></div></div>`;
 const overlays = [
-  { id: 'cap-intro', from: 0.6, to: 9.5, html: `<div class="cap attract"><div class="chip">REAL BUILD · REAL-TIME PLAY BY AN AUTOMATED TEST BOT</div><div class="chip ice">NETWORK OFF · RUNNING FROM THE SERVICE WORKER</div></div>` },
-  { id: 'cap-board', from: oB + 0.2, to: oC - 0.2, html: `<div class="cap board"><div class="chip ice">SECOND SCREEN · ?board=1 · SAME MACHINE · NO NETWORK</div><div class="chip flare">EARLIER BOARD ENTRIES ARE SIMULATED FOR THIS DEMO</div></div>` },
+  { id: 'cap-intro', from: 0.6, to: 9.5, html: `<div class="cap attract"><div class="chip">REAL BUILD · REAL-TIME PLAY BY AN AUTOMATED TEST BOT</div><div class="chip ice">NETWORK OFF · RUNNING FROM THE SERVICE WORKER</div><div class="chip flare">BOARD ENTRIES BEFORE THIS RUN ARE SIMULATED</div></div>` },
+  { id: 'split', from: oB, to: oC, fadeIn: 0.2, html: `<div class="split"><div class="lab l">PLAYER SCREEN</div><div class="lab r">BOOTH SCREEN · ?board=1 · SAME MACHINE · NO NETWORK</div><div class="note">EARLIER BOARD ENTRIES ARE SIMULATED FOR THIS DEMO</div></div>` },
+  { id: 'jb', from: oJ, to: oEnd, html: jbHtml },
   { id: 'end', from: oEnd, to: total, html: `<div class="end"><h1>SCOUTED</h1><div class="tag">A 60-SECOND AIM COMBINE FOR ESPORTS EVENT BOOTHS</div><div class="row"><b>PLAY</b>&nbsp; yan-debuger.github.io/scouted</div><div class="row"><b>CODE</b>&nbsp; github.com/yan-debuger/scouted · MIT</div><div class="row"><b>BUILT WITH</b>&nbsp; JetBrains WebStorm + Junie · TypeScript · Vite</div><div class="small">INDEPENDENT FAN PROJECT · PRO BASELINES ARE ILLUSTRATIVE, NOT REAL PLAYER DATA</div></div>` }
 ];
 const browser = await chromium.launch();
@@ -113,18 +130,22 @@ const inputs = ['-i', join(RAW, 'game.webm'), '-i', join(RAW, 'board.webm')];
 overlays.forEach((o) => inputs.push('-loop', '1', '-t', String(total), '-i', o.png));
 lines.forEach((l) => inputs.push('-i', l.file));
 const nO = overlays.length;
-const seg = (src, s, label) => `[${src === 'game' ? 0 : 1}:v]trim=${s.from.toFixed(3)}:${s.to.toFixed(3)},setpts=PTS-STARTPTS,fps=25,format=yuv420p[${label}]`;
-let fc = [
-  `[0:v]split=2[g1][g2]`,
-  `[g1]trim=${A.from.toFixed(3)}:${A.to.toFixed(3)},setpts=PTS-STARTPTS,fps=25,format=yuv420p[a]`,
-  seg('board', B, 'b'),
-  `[g2]trim=${C.from.toFixed(3)}:${C.to.toFixed(3)},setpts=PTS-STARTPTS,fps=25,format=yuv420p[c]`,
-  `color=c=0x0a0d12:s=1920x1080:r=25:d=${END}[e]`,
+const cut = (inp, f, t, label, extra = '') => `[${inp}]trim=${f.toFixed(3)}:${t.toFixed(3)},setpts=PTS-STARTPTS,fps=25${extra},format=yuv420p[${label}]`;
+const fc = [
+  `[0:v]split=3[g1][g2][g3]`,
+  cut('g1', A.from, A.to, 'a'),
+  cut('g2', B.from, B.to, 'bg', ',scale=944:531'),
+  cut('1:v', B.from - T.boardOffset, B.to - T.boardOffset, 'bb', ',scale=944:531'),
+  `color=c=0x0a0d12:s=1920x1080:r=25:d=${lenB.toFixed(3)}[bbase]`,
+  `[bbase][bg]overlay=16:274[b1]`, `[b1][bb]overlay=960:274,format=yuv420p[b]`,
+  cut('g3', C.from, C.to, 'c'),
+  `color=c=0x0a0d12:s=1920x1080:r=25:d=${(JB + END).toFixed(3)},format=yuv420p[e]`,
   `[a][b][c][e]concat=n=4:v=1:a=0[v0]`
 ];
 let last = 'v0';
 overlays.forEach((o, i) => {
-  const fade = `[${2 + i}:v]format=rgba,fade=t=in:st=${o.from.toFixed(2)}:d=0.35:alpha=1,fade=t=out:st=${(o.to - 0.35).toFixed(2)}:d=0.35:alpha=1[o${i}]`;
+  const fin = o.fadeIn ?? 0.35;
+  const fade = `[${2 + i}:v]format=rgba,fade=t=in:st=${o.from.toFixed(2)}:d=${fin}:alpha=1,fade=t=out:st=${(o.to - 0.35).toFixed(2)}:d=0.35:alpha=1[o${i}]`;
   fc.push(fade, `[${last}][o${i}]overlay=0:0:enable='between(t,${o.from.toFixed(2)},${o.to.toFixed(2)})'[v${i + 1}]`);
   last = `v${i + 1}`;
 });
