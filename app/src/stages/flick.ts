@@ -22,6 +22,8 @@ export class Flick implements Stage<FlickResult> {
   private misses = 0;
   private timeouts = 0;
   private trail: { x: number; y: number; t: number }[] = [];
+  private streak = 0;
+  private bestStreak = 0;
 
   constructor(private c: StageCtx) {}
 
@@ -54,6 +56,7 @@ export class Flick implements Stage<FlickResult> {
     }
     if (now - t.born > t.life) {
       this.timeouts++;
+      this.streak = 0;
       this.c.sfx.miss();
       this.c.fx.float(t.x, t.y, 'MISSED', C.dim);
       this.next(now);
@@ -79,12 +82,16 @@ export class Flick implements Stage<FlickResult> {
       const q = clamp((950 - ms) / 630) * 0.7 + (1 - off) * 0.3;
       sfx.hit(q);
       fx.burst(t.x, t.y, 26 + Math.round(q * 30), off < 0.35 ? C.volt : C.flare, 620, 3.5);
-      fx.hitFlash(0.25 + q * 0.3, off < 0.35 ? C.volt : C.chalk);
+      fx.hitFlash(0.12 + q * 0.18, off < 0.35 ? C.volt : C.chalk);
       fx.kick(3 + q * 5);
-      fx.float(t.x, t.y, off < 0.35 ? `HEAD ${Math.round(ms)}` : `${Math.round(ms)}`, off < 0.35 ? C.volt : C.chalk);
+      fx.ring(t.x, t.y, t.r, off < 0.35 ? C.volt : C.flare);
+      this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
+      const tag = off < 0.35 ? `HEAD ${Math.round(ms)}` : `${Math.round(ms)}`;
+      fx.float(t.x, t.y, this.streak >= 3 ? `${tag}  ×${this.streak}` : tag, off < 0.35 ? C.volt : C.chalk);
       this.next(performance.now());
     } else {
       this.misses++;
+      this.streak = 0;
       sfx.miss();
       fx.burst(p.x, p.y, 6, C.dim, 200, 2);
     }
@@ -140,5 +147,6 @@ export class Flick implements Stage<FlickResult> {
     // tally
     text(g, `${this.times.length}`, w / 2 - 12 * unit, h - 70 * unit, { size: 40 * unit, family: '"JetBrains Mono", monospace', color: C.chalk, align: 'right' });
     text(g, `/ ${this.n}`, w / 2, h - 70 * unit, { size: 24 * unit, family: '"JetBrains Mono", monospace', color: C.dim, weight: 500 });
+    if (this.streak >= 3) text(g, `STREAK ×${this.streak}`, w / 2, h - 110 * unit, { size: 26 * unit, weight: 800, color: C.volt, align: 'center', track: 4 });
   }
 }

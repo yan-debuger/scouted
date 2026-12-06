@@ -14,6 +14,7 @@ export class Input {
   down = false;
   rawEvents = 0; // for the debug overlay: position samples per second
   hasRaw = false;
+  lastMoveT = 0; // event.timeStamp of the latest position sample
   onDown: (p: Press) => void = () => {};
   onUp: (p: Press) => void = () => {};
   onMove: (x: number, y: number, t: number) => void = () => {};
@@ -45,7 +46,7 @@ export class Input {
   }
 
   private move(e: PointerEvent) {
-    this.x = e.clientX; this.y = e.clientY; this.rawEvents++;
+    this.x = e.clientX; this.y = e.clientY; this.rawEvents++; this.lastMoveT = e.timeStamp;
     this.onMove(this.x, this.y, e.timeStamp);
   }
 

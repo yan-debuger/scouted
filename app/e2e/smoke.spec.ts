@@ -1,39 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-type Probe = { state: string; x?: number; y?: number; r?: number } | null;
-const hook = <T>(page: Page, fn: string) => page.evaluate((f) => (window as any).__scouted[f](), fn) as Promise<T>;
-
-async function playReaction(page: Page) {
-  while ((await hook<string | null>(page, 'stage')) === 'reaction') {
-    const p = await hook<Probe>(page, 'probe');
-    if (p?.state === 'signal') await page.mouse.click(800, 450);
-    await page.waitForTimeout(16);
-  }
-}
-
-async function playFlick(page: Page) {
-  while ((await hook<string | null>(page, 'stage')) === 'flick') {
-    const p = await hook<Probe>(page, 'probe');
-    if (p?.state === 'target' && p.x !== undefined && p.y !== undefined) {
-      await page.mouse.move(p.x + 3, p.y + 2, { steps: 4 });
-      await page.mouse.down(); await page.mouse.up();
-    }
-    await page.waitForTimeout(16);
-  }
-}
-
-async function playTrack(page: Page) {
-  let pressed = false;
-  while ((await hook<string | null>(page, 'stage')) === 'track') {
-    const p = await hook<Probe>(page, 'probe');
-    if (p?.x !== undefined && p.y !== undefined) {
-      await page.mouse.move(p.x, p.y);
-      if (!pressed) { await page.mouse.down(); pressed = true; }
-    }
-    await page.waitForTimeout(8);
-  }
-  if (pressed) await page.mouse.up();
-}
+import { hook, playFlick, playReaction, playTrack } from './play';
 
 test('full booth loop: attract → three drills → scout card → PNG → reset → live board', async ({ page, context }) => {
   // Board window first, so we prove the live (BroadcastChannel) update path.
@@ -91,6 +58,16 @@ test('full booth loop: attract → three drills → scout card → PNG → reset
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /SAVE CARD/ }).click()]);
   expect(dl.suggestedFilename()).toMatch(/^scouted-jb9-\d+\.png$/);
   await dl.saveAs('test-results/card.png');
+
+  // QR link re-renders the same card on a "phone" (no server state needed)
+  const link = await hook<string>(page, 'cardLink');
+  expect(link).toContain('#c=');
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto(link.replace('/?', '/?nosw=1&'));
+  await expect(phone.getByRole('link', { name: 'SAVE IMAGE' })).toBeVisible();
+  await phone.screenshot({ path: 'test-results/05-phone-card.png', fullPage: true });
+  await phone.close();
 
   // Live board updated without reload
   await board.waitForFunction((n) => (window as any).__board().count === n + 1, before);

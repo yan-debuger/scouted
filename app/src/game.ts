@@ -46,11 +46,14 @@ export class Game {
   private debug: boolean;
   private frames = 0; private fpsT = 0; private fps = 0; private rawHz = 0; private rawCount = 0;
   private frameMs = 0;
+  private evtLag = 0; // smoothed: age of the freshest pointer sample when the frame starts
   private demo = { x: 0, y: 0, tx: 0, ty: 0, t: 0, hitT: 0 };
   private opMsg = ''; private opMsgT = 0;
   private clearArmed = 0;
   private top: Entry[] = [];
   private runs = 0;
+  private lastInput = 0;
+  private hiddenAt = 0;
 
   constructor(private cv: HTMLCanvasElement, uiRoot: HTMLElement, private opts: GameOpts) {
     this.g = cv.getContext('2d', { alpha: false, desynchronized: true }) as CanvasRenderingContext2D;
@@ -61,6 +64,7 @@ export class Game {
     this.input = new Input(cv);
     this.input.onDown = (p) => this.press(p);
     this.input.onUp = (p) => this.stage?.release(p);
+    this.input.onMove = () => { this.lastInput = performance.now(); };
     this.ui = new Results(uiRoot, this.board, {
       onNext: () => this.toAttract(),
       onInteract: () => this.sfx.ui()
@@ -69,7 +73,11 @@ export class Game {
     this.refreshTop();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => this.key(e));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.sfx.beam(false, 0); });
+    // If the booth window loses visibility mid-run (operator alt-tabbed), the run is void: reset cleanly.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { this.sfx.beam(false, 0); this.hiddenAt = performance.now(); }
+      else if (this.hiddenAt && performance.now() - this.hiddenAt > 2000 && this.phase !== 'attract' && this.phase !== 'results') { this.toAttract(); this.op('RUN VOID — WINDOW WAS HIDDEN'); }
+    });
     this.resize();
     this.demo.x = this.demo.tx = this.w * 0.75; this.demo.y = this.demo.ty = this.h * 0.4;
     requestAnimationFrame((t) => { this.last = t; this.loop(t); });
@@ -92,6 +100,7 @@ export class Game {
   private setPhase(p: Phase, now = performance.now()) { this.phase = p; this.phaseT = now; this.board.post({ type: 'live', stage: p === 'stage' ? STAGES[this.si].key : p }); }
 
   start() {
+    this.lastInput = performance.now();
     this.sfx.unlock();
     this.sfx.go();
     this.results = [];
@@ -145,6 +154,7 @@ export class Game {
   private press(p: Press) {
     this.sfx.unlock();
     const now = performance.now();
+    this.lastInput = now;
     if (this.phase === 'attract') {
       if (now - this.phaseT > 600) this.start();
       return;
@@ -181,6 +191,7 @@ export class Game {
   private loop(now: number) {
     const t0 = performance.now();
     const dt = Math.min(0.05, (now - this.last) / 1000);
+    if (this.input.lastMoveT > 0 && now - this.input.lastMoveT < 50) this.evtLag += ((now - this.input.lastMoveT) - this.evtLag) * 0.1;
     this.last = now;
     this.update(now, dt);
     this.draw(now);
@@ -197,6 +208,10 @@ export class Game {
     this.fx.update(dt);
     const el = now - this.phaseT;
     const fast = this.opts.fast;
+    // Player walked away mid-run: hand the booth back instead of hanging on a half-finished run.
+    if ((this.phase === 'stage' || this.phase === 'intro') && now - this.lastInput > (fast ? 60000 : 15000)) {
+      this.toAttract(); this.op('NO INPUT — RUN RESET'); return;
+    }
     switch (this.phase) {
       case 'intro': if (el > (fast ? 200 : 1700)) this.beginStage(now); break;
       case 'stage': this.stage!.update(now, dt); if (this.stage!.done) this.endStage(now); break;
@@ -224,7 +239,7 @@ export class Game {
     if (d.t < dt * 1.5) { d.x = d.x || this.w * 0.7; d.y = d.y || this.h * 0.4; }
     d.x += (d.tx - d.x) * k * 0.5;
     d.y += (d.ty - d.y) * k * 0.5;
-    if (d.t > 0.3 && d.hitT < now - 800) { d.hitT = now; this.fx.burst(d.tx, d.ty, 14, C.flare, 380, 2.5); }
+    if (!this.top.length && d.t > 0.3 && d.hitT < now - 800) { d.hitT = now; this.fx.burst(d.tx, d.ty, 14, C.flare, 380, 2.5); }
   }
 
   // ───────── drawing ─────────
@@ -271,10 +286,11 @@ export class Game {
   private drawAttract(g: CanvasRenderingContext2D, now: number) {
     const u = this.unit, w = this.w, h = this.h;
     const x = 90 * u;
-    // demo crosshair + ghost target
+    // demo crosshair + ghost target (only while there is no #1 card to show on the right)
     const d = this.demo;
     g.save();
-    g.globalAlpha = 0.85;
+    if (this.top.length) g.globalAlpha = 0;
+    if (!this.top.length) g.globalAlpha = 0.85;
     g.fillStyle = C.flare;
     g.beginPath(); g.arc(d.tx, d.ty, 26 * u * (d.t < 0.3 ? 1 : Math.max(0, 1 - (d.t - 0.3) * 4)), 0, Math.PI * 2); g.fill();
     g.strokeStyle = C.ice; g.lineWidth = 2;
@@ -303,7 +319,42 @@ export class Game {
       text(g, e.role, bx + 140 * u, yy, { size: 24 * u, weight: 600, color: C.dim, track: 2 });
       text(g, String(e.overall), bx + 520 * u, yy, { size: 28 * u, family: F.mono, weight: 700, color: i === 0 ? C.volt : C.chalk, align: 'right' });
     });
+    if (this.top.length) this.drawTopPanel(g, this.top[0], now);
     text(g, 'Independent fan project · inspired by competitive FPS', w - 60 * u, h - 52 * u, { size: 16 * u, family: F.mono, weight: 400, color: C.dim, align: 'right' });
+  }
+
+  /** Mini paper card for today's #1 — the thing people in the queue want to beat. */
+  private drawTopPanel(g: CanvasRenderingContext2D, e: Entry, now: number) {
+    const u = this.unit;
+    const pw = 400 * u, ph = 500 * u;
+    const px = this.w - pw - 110 * u, py = this.h * 0.5 - ph / 2 - 20 * u;
+    if (px < 760 * u) return; // not enough room on narrow screens
+    g.save();
+    g.translate(px + pw / 2, py + ph / 2);
+    g.rotate(0.035 + Math.sin(now / 1800) * 0.006);
+    g.translate(-pw / 2, -ph / 2);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(14 * u, 18 * u, pw, ph);
+    g.fillStyle = C.paper; g.fillRect(0, 0, pw, ph);
+    g.fillStyle = C.paperInk; g.fillRect(0, 0, pw, 58 * u);
+    text(g, "TODAY'S #1 PROSPECT", 22 * u, 38 * u, { size: 22 * u, weight: 800, color: C.paper, track: 4 });
+    text(g, e.name || '---', 22 * u, 150 * u, { size: 96 * u, weight: 800, color: C.paperInk, track: 6 });
+    text(g, e.role, 24 * u, 196 * u, { size: (e.role.length > 8 ? 28 : 34) * u, weight: 800, color: C.paperInk, track: 1 });
+    g.fillStyle = C.paperInk; g.fillRect(pw - 150 * u, 72 * u, 128 * u, 100 * u);
+    text(g, String(e.overall), pw - 86 * u, 150 * u, { size: 78 * u, family: F.mono, weight: 700, color: C.volt, align: 'center' });
+    const rows: [string, number, string][] = [
+      ['REACTION', e.reaction, e.reactionMs ? `${e.reactionMs} ms` : '—'],
+      ['FLICK', e.flick, `${e.flickMs} ms`],
+      ['TRACKING', e.track, `${Math.round(e.trackPct * 100)}%`]
+    ];
+    rows.forEach(([k, v, d], i) => {
+      const y = 262 * u + i * 72 * u;
+      text(g, k, 22 * u, y, { size: 24 * u, weight: 800, color: C.paperInk, track: 2 });
+      text(g, d, pw - 22 * u, y, { size: 22 * u, family: F.mono, weight: 600, color: C.paperInk, align: 'right' });
+      g.fillStyle = '#d8d2c4'; g.fillRect(22 * u, y + 14 * u, pw - 44 * u, 12 * u);
+      g.fillStyle = C.paperInk; g.fillRect(22 * u, y + 14 * u, (pw - 44 * u) * v / 100, 12 * u);
+    });
+    text(g, 'BEAT THIS SCORE', pw / 2, ph - 28 * u, { size: 30 * u, weight: 800, color: C.flare, align: 'center', track: 6 });
+    g.restore();
   }
 
   private drawIntro(g: CanvasRenderingContext2D, now: number) {
@@ -350,7 +401,7 @@ export class Game {
   private drawDebug(g: CanvasRenderingContext2D) {
     const lines = [
       `fps ${this.fps.toFixed(0)}  frame ${this.frameMs.toFixed(2)}ms  dpr ${this.dpr}`,
-      `input ${this.input.hasRaw ? 'pointerrawupdate' : 'pointermove+coalesced'} ${this.rawHz} Hz`,
+      `input ${this.input.hasRaw ? 'pointerrawupdate' : 'pointermove+coalesced'} ${this.rawHz} Hz  sample age @frame ${this.evtLag.toFixed(1)}ms`,
       `phase ${this.phase}  runs ${this.runs}  heap ${((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6 | 0}MB`
     ];
     g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(10, 10, 460, 74);
@@ -365,6 +416,7 @@ export class Game {
       probe: () => this.stage?.probe() ?? null,
       report: () => this.report,
       entry: () => this.entry,
+      cardLink: () => this.ui.link(),
       start: () => this.start()
     };
   }

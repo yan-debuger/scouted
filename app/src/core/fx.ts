@@ -17,6 +17,7 @@ export class Fx {
   flashColor: string = C.chalk;
   shake = 0;
   private floats: { x: number; y: number; s: string; c: string; t: number }[] = [];
+  private rings: { x: number; y: number; r0: number; c: string; t: number }[] = [];
   reducedMotion = false;
 
   burst(x: number, y: number, n: number, color: string, speed = 520, size = 3) {
@@ -42,6 +43,12 @@ export class Fx {
     this.size[k] = 1.5 + Math.random() * 1.5; this.col[k] = color;
   }
 
+  /** Expanding shockwave ring — reads well from the queue behind the player. */
+  ring(x: number, y: number, r0: number, color: string) {
+    if (this.rings.length > 12) this.rings.shift();
+    this.rings.push({ x, y, r0, c: color, t: 0 });
+  }
+
   hitFlash(strength: number, color: string = C.chalk) { this.flash = Math.max(this.flash, strength); this.flashColor = color; }
   kick(amount: number) { if (!this.reducedMotion) this.shake = Math.min(18, this.shake + amount); }
   float(x: number, y: number, s: string, c: string = C.chalk) {
@@ -60,6 +67,8 @@ export class Fx {
     this.flash = Math.max(0, this.flash - dt * 6);
     this.shake = Math.max(0, this.shake - dt * 60);
     for (const f of this.floats) f.t += dt;
+    for (const r of this.rings) r.t += dt;
+    while (this.rings.length && this.rings[0].t > 0.35) this.rings.shift();
     while (this.floats.length && this.floats[0].t > 0.9) this.floats.shift();
   }
 
@@ -85,6 +94,15 @@ export class Fx {
       g.lineWidth = s; g.strokeStyle = this.col[k]; g.stroke();
     }
     g.restore();
+    for (const r of this.rings) {
+      const k = r.t / 0.35;
+      g.save();
+      g.globalAlpha = 1 - k;
+      g.strokeStyle = r.c;
+      g.lineWidth = 6 * (1 - k) + 1;
+      g.beginPath(); g.arc(r.x, r.y, r.r0 + k * r.r0 * 2.2, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
     for (const f of this.floats) {
       const a = 1 - f.t / 0.9;
       g.save();
@@ -106,5 +124,5 @@ export class Fx {
     g.restore();
   }
 
-  clear() { this.life.fill(0); this.floats.length = 0; this.flash = 0; this.shake = 0; }
+  clear() { this.life.fill(0); this.floats.length = 0; this.rings.length = 0; this.flash = 0; this.shake = 0; }
 }

@@ -108,13 +108,19 @@ export class Results {
     this.render(1);
   }
 
+  /** Link that re-renders this card on a phone (used for the QR code). */
+  link(): string {
+    if (!this.report) return '';
+    const list = this.board.list();
+    const rank = this.entry ? this.board.rank(this.entry.id) : 0;
+    return `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial })}`;
+  }
+
   private meta(): CardMeta {
     const list = this.board.list();
     const rank = this.entry ? this.board.rank(this.entry.id) : 0;
-    let qrUrl: string | undefined;
-    if (navigator.onLine && location.protocol === 'https:' && this.report) {
-      qrUrl = `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial })}`;
-    }
+    // QR only when a phone could actually open it: online and served over https (the deployed build).
+    const qrUrl = navigator.onLine && location.protocol === 'https:' ? this.link() : undefined;
     return { name: this.name(), rank, players: list.length, date: dayKey(), serial: this.serial, qrUrl };
   }
 

@@ -75,6 +75,7 @@ export class Reaction implements Stage<ReactionResult> {
       fx.hitFlash(0.5 + q * 0.5, C.ice);
       fx.burst(p.x, p.y, 30 + Math.round(q * 40), q > 0.6 ? C.volt : C.ice, 700);
       fx.kick(4 + q * 6);
+      fx.ring(p.x, p.y, 40, q > 0.6 ? C.volt : C.ice);
     } else if (this.s === 'decoy') {
       this.decoyHits++;
       sfx.early();
