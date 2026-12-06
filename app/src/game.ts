@@ -146,7 +146,7 @@ export class Game {
   private finish() {
     const [r, f, t] = this.results;
     this.report = buildReport(r!, f!, t!);
-    this.entry = this.board.add(this.report, '');
+    this.entry = this.board.add(this.report, '', `${this.w}x${this.h}${document.fullscreenElement ? ' fs' : ''}`);
     this.runs++;
     this.refreshTop();
     this.sfx.setPulse(0);
@@ -415,9 +415,10 @@ export class Game {
     STAGES.forEach((s, i) => {
       const x = x0 + i * (segW + gap);
       const p = i < this.si ? 1 : i > this.si ? 0 : this.phase === 'outro' ? 1 : (this.stage?.progress() ?? 0);
-      g.fillStyle = C.ink3; g.fillRect(x, y - 8 * u, segW, 6 * u);
-      g.fillStyle = i === this.si ? C.volt : C.ice; g.fillRect(x, y - 8 * u, segW * p, 6 * u);
-      text(g, `${String(i + 1).padStart(2, '0')} ${s.title}`, x, y - 18 * u, { size: 16 * u, family: F.mono, weight: 600, color: i === this.si ? C.chalk : C.dim });
+      g.fillStyle = C.ink3; g.fillRect(x, y - 8 * u, segW, 8 * u);
+      g.fillStyle = i === this.si ? C.volt : C.ice; g.fillRect(x, y - 8 * u, segW * p, 8 * u);
+      // Readable from the queue (~2 m): big condensed caps, inactive drills still legible.
+      text(g, `${String(i + 1).padStart(2, '0')} ${s.title}`, x, y - 20 * u, { size: 26 * u, weight: 700, color: C.chalk, alpha: i === this.si ? 1 : 0.55, track: 2 });
     });
   }
 

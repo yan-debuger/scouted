@@ -57,7 +57,7 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
 ### Challenges we ran into
 - **Measuring reaction time honestly in a browser.** Timers fire before the frame is visible, so we time from the rAF timestamp of the first painted signal frame and use the click's own event timestamp.
 - **Playtesting a millisecond game with AI.** An LLM agent driving a browser takes seconds per action. We wrote in-page bot players with human-like reaction times, Fitts'-law flicks with scatter and corrections, and lagged tracking, then ran them at four skill levels and three screen sizes. They showed the tracking drill was too easy, and we made it harder (`docs/playtest-sim.md`).
-- **A real playtest in a tiny browser window** scored 2 % on tracking even though the player held the button. In response:
+- **A single informal human test, in a tiny browser window,** scored 2 % on tracking even though the player said they held the button. We could not reproduce a lost hold, so we made the state impossible to miss:
   - The game now shows "NOT FIRING" whenever the button is up.
   - Targets keep a minimum size, and the tracking hit area is a little larger than the drawn disc.
   - Small windows get a fullscreen button.
@@ -71,14 +71,15 @@ Fans at an esports booth spend more time in line than at the screen. We wanted t
 - It runs fully offline, second screen included, and an automated test proves it.
 - The card looks like a real scouting report, yet it's honest: the pro baseline is labeled illustrative in print.
 - Every sound is synthesized live and nothing is downloaded at play time. The code is under 100 KB, and the whole game, fonts included, is under 1 MB.
-- Two JetBrains tools did real, archived work in the development loop, not just a logo on a slide.
+- Two JetBrains tools did small but real work in the loop, and every run is archived in the repo: WebStorm's inspector found issues we fixed, and Junie wrote the leaderboard tests.
 
 ### What we learned
 - Small, checkable tasks are where coding agents shine: one precise task, a step limit, a throwaway copy, and a human-readable review before merging.
 - In a reaction game, the hard part is measuring time correctly, not drawing the targets.
 
 ### What's next for SCOUTED
-- Playtests with real people at a booth, to tune the curves and the role thresholds.
+- Playtests with real people at a booth, to tune the curves and the role thresholds. So far only bots and one informal human test have played it.
+- A small LAN hub so several booth PCs feed one leaderboard. Today the live board syncs windows on one machine (BroadcastChannel), so each PC has its own board.
 - An optional event theme pack (team colors, sponsor slot on the card) driven by a config file.
 - A printable card mode for a booth printer.
 

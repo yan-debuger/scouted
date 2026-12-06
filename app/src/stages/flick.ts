@@ -145,8 +145,8 @@ export class Flick implements Stage<FlickResult> {
       g.restore();
     }
     // tally
-    text(g, `${this.times.length}`, w / 2 - 12 * unit, h - 70 * unit, { size: 40 * unit, family: '"JetBrains Mono", monospace', color: C.chalk, align: 'right' });
-    text(g, `/ ${this.n}`, w / 2, h - 70 * unit, { size: 24 * unit, family: '"JetBrains Mono", monospace', color: C.dim, weight: 500 });
-    if (this.streak >= 3) text(g, `STREAK ×${this.streak}`, w / 2, h - 110 * unit, { size: 26 * unit, weight: 800, color: C.volt, align: 'center', track: 4 });
+    text(g, `${this.times.length}`, w / 2 - 12 * unit, h - 70 * unit, { size: 60 * unit, family: '"JetBrains Mono", monospace', color: C.chalk, align: 'right' });
+    text(g, `/ ${this.n}`, w / 2, h - 70 * unit, { size: 34 * unit, family: '"JetBrains Mono", monospace', color: C.chalk, alpha: 0.6, weight: 500 });
+    if (this.streak >= 3) text(g, `STREAK ×${this.streak}`, w / 2, h - 130 * unit, { size: 34 * unit, weight: 800, color: C.volt, align: 'center', track: 4 });
   }
 }

@@ -8,7 +8,7 @@ import { dayKey } from '../leaderboard';
 import type { Report } from '../scoring';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'GAY', 'JEW', 'NAZ', 'HIT', 'SHT', 'PIS', 'POO', 'WTF']);
+const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'NAZ', 'SHT', 'PIS', 'POO', 'WTF']);
 
 export interface ResultsHooks { onNext: () => void; onInteract: () => void; onStamp: () => void }
 

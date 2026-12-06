@@ -135,7 +135,7 @@ export class Reaction implements Stage<ReactionResult> {
     }
     g.restore();
     if (this.s === 'wait') {
-      text(g, 'WAIT FOR BLUE', cx, cy + 12 * unit, { size: 44 * unit, weight: 700, color: C.dim, align: 'center', track: 8 });
+      text(g, 'WAIT FOR BLUE', cx, cy + 12 * unit, { size: 52 * unit, weight: 700, color: C.chalk, alpha: 0.7, align: 'center', track: 8 });
     } else if (this.s === 'early') {
       text(g, 'TOO EARLY', cx, cy + 20 * unit, { size: 84 * unit, weight: 800, color: C.flare, align: 'center', track: 4 });
     } else if (this.s === 'show') {
