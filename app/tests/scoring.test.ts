@@ -35,6 +35,13 @@ describe('roles and tiers', () => {
     expect(roleFor(70, 75, 72)).toBe('FLEX');
     expect(roleFor(20, 25, 22)).not.toBe('FLEX');
   });
+  it('projects no pro role for a very low overall', () => {
+    expect(roleFor(0, 11, 0, 4)).toBe('ROOKIE');
+    expect(roleFor(40, 50, 80, 30)).toBe('ANCHOR');
+    const r = buildReport({ times: [668, 700, 650, 640, 690], falseStarts: 0, decoyHits: 0 }, { times: [1152], offsets: [0.5], misses: 2, timeouts: 1, total: 4 }, { onTarget: 280, total: 14000, held: 14000 });
+    expect(r.role).toBe('ROOKIE');
+    expect(r.trackHeld).toBe(1);
+  });
   it('tiers are ordered', () => {
     expect(tierFor(95)).toBe('FRANCHISE TALENT');
     expect(tierFor(10)).toBe('WARMING UP');

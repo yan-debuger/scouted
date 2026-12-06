@@ -8,7 +8,7 @@ export interface ReactionResult { times: number[]; falseStarts: number; decoyHit
 export interface FlickResult { times: number[]; offsets: number[]; misses: number; timeouts: number; total: number }
 export interface TrackResult { onTarget: number; total: number; held: number }
 
-export type Role = 'ENTRY FRAGGER' | 'SNIPER' | 'ANCHOR' | 'FLEX';
+export type Role = 'ENTRY FRAGGER' | 'SNIPER' | 'ANCHOR' | 'FLEX' | 'ROOKIE';
 
 export interface Report {
   reactionMs: number; // median, ms (0 = no valid trial)
@@ -19,6 +19,7 @@ export interface Report {
   flickAcc: number; // hits / (hits + misses + timeouts)
   flickPrecision: number; // 1 = dead center, 0 = edge of target
   trackPct: number; // 0..1 share of the stage spent firing on target
+  trackHeld: number; // 0..1 share of the stage the button was held (diagnostic, not scored)
   reaction: number; flick: number; track: number; // 0..100 sub-scores
   overall: number; // 0..100
   role: Role;
@@ -75,10 +76,15 @@ export const ROLE_LINES: Record<Role, string> = {
   'ENTRY FRAGGER': 'First through the door. Wins the first duel on pure reaction.',
   SNIPER: 'Long-range precision. Snaps to heads and lands the shot.',
   ANCHOR: 'Holds the line. Smooth crosshair, never lets a strafe escape.',
-  FLEX: 'No weak lane. Slots into any role the comp needs.'
+  FLEX: 'No weak lane. Slots into any role the comp needs.',
+  ROOKIE: 'First reps on the board. Every pro started here. Run it back.'
 };
 
-export function roleFor(reaction: number, flick: number, track: number): Role {
+/** Below this overall score no pro role is projected yet. */
+export const ROOKIE_BELOW = 30;
+
+export function roleFor(reaction: number, flick: number, track: number, overall = 100): Role {
+  if (overall < ROOKIE_BELOW) return 'ROOKIE';
   const vals = [reaction, flick, track];
   const hi = Math.max(...vals), lo = Math.min(...vals);
   if (hi - lo <= 10 && hi >= 50) return 'FLEX';
@@ -103,10 +109,11 @@ export function buildReport(r: ReactionResult, f: FlickResult, t: TrackResult): 
   const flick = Math.round(flickScore(flickMs, flickAcc, flickPrecision));
   const track = Math.round(trackScore(trackPct));
   const overall = Math.round(reaction * WEIGHTS.reaction + flick * WEIGHTS.flick + track * WEIGHTS.track);
-  const role = roleFor(reaction, flick, track);
+  const role = roleFor(reaction, flick, track, overall);
+  const trackHeld = t.total > 0 ? clamp(t.held / t.total) : 0;
   return {
     reactionMs, reactionBest, falseStarts: r.falseStarts, decoyHits: r.decoyHits,
-    flickMs, flickAcc, flickPrecision, trackPct,
+    flickMs, flickAcc, flickPrecision, trackPct, trackHeld,
     reaction, flick, track, overall,
     role, roleLine: ROLE_LINES[role], tier: tierFor(overall)
   };

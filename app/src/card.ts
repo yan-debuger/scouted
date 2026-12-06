@@ -160,7 +160,7 @@ function drawQr(g: CanvasRenderingContext2D, url: string, x: number, y: number, 
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
 }
 
-const ROLES: Report['role'][] = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX'];
+const ROLES: Report['role'][] = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX', 'ROOKIE']; // append only: index is in old QR links
 
 /** Compact payload for the QR link: the phone re-renders the card from it, no server needed. */
 export function encodeCard(r: Report, m: CardMeta): string {
@@ -180,7 +180,7 @@ export function decodeCard(s: string): { r: Report; m: CardMeta } | null {
     const n = (i: number) => Number(p[i]) || 0;
     const r: Report = {
       overall: n(1), reaction: n(2), flick: n(3), track: n(4), reactionMs: n(5), reactionBest: n(6), falseStarts: n(7), decoyHits: n(8),
-      flickMs: n(9), flickAcc: n(10) / 100, flickPrecision: n(11) / 100, trackPct: n(12) / 100,
+      flickMs: n(9), flickAcc: n(10) / 100, flickPrecision: n(11) / 100, trackPct: n(12) / 100, trackHeld: 0,
       role: ROLES[n(13)] ?? 'FLEX', roleLine: '', tier: tierFor(n(1))
     };
     r.roleLine = ROLE_LINES[r.role];

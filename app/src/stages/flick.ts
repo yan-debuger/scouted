@@ -32,7 +32,7 @@ export class Flick implements Stage<FlickResult> {
   private spawn(now: number) {
     const { w, h, unit, rng, input } = this.c;
     const k = this.i / (this.n - 1);
-    const r = lerp(38, 19, k) * unit;
+    const r = lerp(38, 19, k) * this.c.hit;
     const life = this.c.fast ? 4000 : lerp(1550, 760, Math.pow(k, 0.85));
     const margin = 90 * unit + r;
     const px = input.x >= 0 ? input.x : w / 2, py = input.y >= 0 ? input.y : h / 2;

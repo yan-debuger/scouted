@@ -19,13 +19,13 @@ SCOUTED is a 60-second, mouse-only "combine" for an esports event booth. A playe
 
 ### 02 Flick (≈12 s)
 - Fourteen targets, one at a time. Each spawns **at least a third of the screen away** from the crosshair, so every kill is a genuine flick and not a micro-adjustment.
-- Difficulty ramps over the drill: radius shrinks from 38 to 19 (scaled to screen size), lifetime drops from 1.55 s to 0.76 s. A ring around the target shows the time left.
+- Difficulty ramps over the drill: radius shrinks from 38 to 19 (scaled to screen size, but never below 75 % so a small window stays playable), lifetime drops from 1.55 s to 0.76 s. A ring around the target shows the time left.
 - **Metrics:** mean time-to-kill of hits; accuracy = hits / (hits + missed clicks + timeouts); precision = how close to dead center the hits landed (1 = center, 0 = edge). Center hits are called out as "HEAD".
 
 ### 03 Tracking (14 s)
 - The player holds the mouse button and keeps the crosshair on a target that strafes left and right like a player tapping A/D.
 - Strafe speed rises from 260 to 560 px/s (scaled); direction changes come faster as the drill goes on (every 1.0–1.5 s at the start, every 0.38–0.7 s at the end), with a little acceleration on each change and a slow vertical drift.
-- **Metric:** share of the whole drill spent *firing and on target*. Not holding the button counts as off target, which is how a real spray works.
+- **Metric:** share of the whole drill spent *firing and on target*. Not holding the button counts as off target, which is how a real spray works. Whenever the button is not held, the screen says "HOLD CLICK ON TARGET / NOT FIRING", and the leaderboard entry records the share of the drill the button was held, so a missed hold can be told apart from a missed aim.
 
 ## Measurement details (latency)
 
@@ -53,7 +53,7 @@ Each drill maps to a 0–100 sub-score with a clamped linear curve:
 
 **Tiers:** 90+ Franchise Talent · 78+ Pro Ready · 64+ Academy Prospect · 48+ Semi-Pro · 30+ Ranked Grinder · below that, Warming Up.
 
-**Role:** the strongest lane decides it: reaction → Entry Fragger, flick → Sniper, tracking → Anchor. If all three sub-scores are within 10 points of each other and the best is at least 50, the role is **Flex**.
+**Role:** the strongest lane decides it: reaction → Entry Fragger, flick → Sniper, tracking → Anchor. If all three sub-scores are within 10 points of each other and the best is at least 50, the role is **Flex**. Below 30 overall no pro role is projected; the card says **Rookie** instead.
 
 **Scout's note:** one deterministic line from the strongest and weakest lane, e.g. "Clean, decisive flicks. Next rep: smoother crosshair on strafes."
 

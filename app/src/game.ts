@@ -96,7 +96,7 @@ export class Game {
   }
 
   private ctx(): StageCtx {
-    return { w: this.w, h: this.h, unit: this.unit, input: this.input, sfx: this.sfx, fx: this.fx, rng: this.rng, fast: this.opts.fast };
+    return { w: this.w, h: this.h, unit: this.unit, hit: Math.max(0.75, this.unit), input: this.input, sfx: this.sfx, fx: this.fx, rng: this.rng, fast: this.opts.fast };
   }
 
   // ───────── flow ─────────

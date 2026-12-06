@@ -5,7 +5,8 @@ import type { Rng } from '../core/rng';
 
 export interface StageCtx {
   w: number; h: number; // CSS pixels
-  unit: number; // scale factor: min(w,h)/900
+  unit: number; // scale factor: min(w/1600, h/900), floor 0.5
+  hit: number; // scale for target sizes: never below 0.75, so small windows stay playable
   input: Input;
   sfx: Sfx;
   fx: Fx;
