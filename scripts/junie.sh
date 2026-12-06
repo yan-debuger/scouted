@@ -1,3 +1,3 @@
 #!/bin/bash
-# Launch the portable Junie CLI from AI共用工具 (installed by _安装脚本/安装-junie.sh)
-exec "$HOME/Desktop/AI共用工具/junie/junie.app/Contents/MacOS/junie" --skip-update-check "$@"
+# Run the Junie CLI (JetBrains coding agent). Uses $JUNIE if set, otherwise `junie` on PATH.
+exec "${JUNIE:-junie}" --skip-update-check "$@"

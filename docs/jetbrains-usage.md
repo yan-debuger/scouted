@@ -22,7 +22,7 @@ The first run (`20261206-0705-baseline`) flagged, among others:
 
 Fixes are in commit `808980d`. The follow-up run (`20261206-0706-after-fixes`) shows what remains: CSS selectors that WebStorm cannot see being used (the classes are added from TypeScript at runtime) and icon paths that live in Vite's `public/` folder. Both are false positives, so we left them.
 
-**How to reproduce:** `scripts/webstorm-inspect.sh <label>` (WebStorm must be installed and closed).
+**How to reproduce:** `scripts/webstorm-inspect.sh <label>` (WebStorm installed and closed; set `WEBSTORM_APP` if it is not in /Applications).
 
 ## Junie (JetBrains coding agent) — planned, not yet used
 
