@@ -77,8 +77,10 @@ export class Sfx {
   signal() { this.tone(520, 0.09, 'sawtooth', 0.12, 1560); }
   decoy() { this.tone(300, 0.08, 'square', 0.05, 240); }
   /** Hit: pitch rises with quality (0..1) so great shots literally sound better. */
-  hit(q = 0.5) {
-    const base = 620 + q * 520;
+  /** streak: consecutive hits including this one; each step raises the pitch a semitone (capped), from 3 on a bright chime rides on top. */
+  hit(q = 0.5, streak = 1) {
+    const base = (620 + q * 520) * Math.pow(2, Math.min(Math.max(streak - 1, 0), 9) / 12);
+    if (streak >= 3) this.tone(base * 2, 0.12, 'triangle', 0.07, undefined, 0.03);
     this.tone(base, 0.09, 'square', 0.13, base * 1.9);
     this.noise(0.07, 0.25, 3200 + q * 2000, 0.8);
     this.tone(110, 0.12, 'sine', 0.35, 50);

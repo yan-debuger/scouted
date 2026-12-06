@@ -14,6 +14,7 @@ export function runBoard(cv: HTMLCanvasElement) {
   let highlight = '';
   let highlightT = 0;
   let live = 'attract';
+  let crownId = '', crownT = -1e9; // a run that just took #1: full-width takeover banner
   let w = 0, h = 0, dpr = 1;
 
   const resize = () => {
@@ -25,7 +26,10 @@ export function runBoard(cv: HTMLCanvasElement) {
 
   lb.onMsg = (m: BoardMsg) => {
     list = lb.list();
-    if (m.type === 'entry') { highlight = m.entry.id; highlightT = performance.now(); }
+    if (m.type === 'entry') {
+      highlight = m.entry.id; highlightT = performance.now();
+      if (list.length > 1 && list[0].id === m.entry.id) { crownId = m.entry.id; crownT = highlightT; }
+    }
     if (m.type === 'live') live = m.stage;
   };
   setInterval(() => { const d = dayKey(); if (d !== day) day = d; list = lb.list(day); }, 4000);
@@ -47,8 +51,13 @@ export function runBoard(cv: HTMLCanvasElement) {
     text(g, `TODAY'S TOP PROSPECTS · ${day}`, x + 4 * u, 166 * u, { size: 26 * u, weight: 700, color: C.ice, track: 5 });
     const players = list.length;
     text(g, `${players} PLAYER${players === 1 ? '' : 'S'} SCOUTED`, w - x, 120 * u, { size: 34 * u, family: F.mono, weight: 700, color: C.chalk, align: 'right' });
-    const liveTxt = live === 'attract' || live === 'results' ? 'BOOTH OPEN · NEXT PLAYER STEP UP' : `ON THE RANGE · ${live.toUpperCase()}`;
-    text(g, liveTxt, w - x, 166 * u, { size: 22 * u, family: F.mono, weight: 600, color: live === 'attract' || live === 'results' ? C.dim : C.volt, align: 'right' });
+    // status pill: bright when the station is free, so the queue knows to step up
+    const open = live === 'attract' || live === 'results';
+    const liveTxt = open ? 'BOOTH OPEN · NEXT PLAYER STEP UP' : `ON THE RANGE · ${live.toUpperCase()}`;
+    g.font = `600 ${24 * u}px ${F.mono}`;
+    const pw = g.measureText(liveTxt).width + 36 * u;
+    g.fillStyle = open ? C.volt : C.ink3; g.fillRect(w - x - pw, 140 * u, pw, 38 * u);
+    text(g, liveTxt, w - x - 18 * u, 167 * u, { size: 24 * u, family: F.mono, weight: 600, color: open ? C.ink : C.volt, align: 'right' });
 
     // headline stats
     if (list.length) {
@@ -61,7 +70,7 @@ export function runBoard(cv: HTMLCanvasElement) {
       ];
       stats.forEach(([k, v, n], i) => {
         const sx = x + i * 470 * u, sy = h - 120 * u;
-        text(g, k, sx, sy, { size: 20 * u, weight: 700, color: C.dim, track: 4 });
+        text(g, k, sx, sy, { size: 24 * u, weight: 700, color: C.chalk, alpha: 0.7, track: 4 });
         text(g, v, sx, sy + 52 * u, { size: 48 * u, family: F.mono, weight: 700, color: C.chalk });
         text(g, n, sx + 260 * u, sy + 52 * u, { size: 36 * u, weight: 800, color: C.ice, track: 3 });
       });
@@ -72,7 +81,7 @@ export function runBoard(cv: HTMLCanvasElement) {
     const ty = 250 * u, rowH = Math.min(58 * u, (h - 450 * u) / 10);
     const cols = [x, x + 110 * u, x + 280 * u, x + 660 * u, x + 900 * u, x + 1100 * u, w - x];
     ['#', 'NAME', 'ROLE', 'REACTION', 'FLICK', 'TRACK', 'OVR'].forEach((hd, i) =>
-      text(g, hd, cols[i], ty - 18 * u, { size: 18 * u, weight: 700, color: C.dim, track: 4, align: i === 6 ? 'right' : 'left' }));
+      text(g, hd, cols[i], ty - 18 * u, { size: 24 * u, weight: 700, color: C.chalk, alpha: 0.7, track: 4, align: i === 6 ? 'right' : 'left' }));
     if (!top.length) text(g, 'Board is empty — first prospect sets the bar.', x, ty + 60 * u, { size: 40 * u, weight: 600, color: C.chalk });
     top.forEach((e, i) => {
       const y = ty + i * rowH + rowH * 0.72;
@@ -97,6 +106,23 @@ export function runBoard(cv: HTMLCanvasElement) {
       text(g, `${Math.round(e.trackPct * 100)}%`, cols[5], y, { size: sz * 0.8, family: F.mono, weight: 500, color: C.chalk });
       text(g, String(e.overall), cols[6], y, { size: sz * 1.1, family: F.mono, weight: 800, color: c, align: 'right' });
     });
+    // NEW #1 takeover: a volt band across the board for a few seconds, so the queue looks up
+    const ce = now - crownT;
+    const champ = list.find((e) => e.id === crownId);
+    if (champ && ce < 4500) {
+      const a = Math.min(1, ce / 180, (4500 - ce) / 400);
+      const bh = 220 * u, by = h / 2 - bh / 2;
+      g.save(); g.globalAlpha = a;
+      g.fillStyle = 'rgba(10,13,18,0.7)'; g.fillRect(0, 0, w, h);
+      g.fillStyle = C.volt; g.fillRect(0, by, w, bh);
+      const sweep = ((ce / 900) % 1) * (w + 400 * u) - 200 * u; // a light sweep across the band
+      const gr = g.createLinearGradient(sweep - 160 * u, 0, sweep + 160 * u, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, by, w, bh);
+      text(g, 'NEW #1 PROSPECT', w / 2, by + 64 * u, { size: 40 * u, weight: 800, color: C.ink, align: 'center', track: 10 });
+      text(g, `${champ.name || '---'}  ·  ${champ.overall}  ·  ${champ.role}`, w / 2, by + 168 * u, { size: 96 * u, weight: 800, color: C.ink, align: 'center', track: 6 });
+      g.restore();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

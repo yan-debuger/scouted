@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { hook } from './play';
+import { simulatedEntries, today } from './sim-board';
 
 // Captures real-speed screenshots of every screen for the README / submission.
 // Run: npx playwright test screens   (writes ../docs/screens/*.png)
@@ -10,17 +11,8 @@ test('capture screens', async ({ page, context }) => {
   test.setTimeout(180_000);
   // Seed a believable board so attract + board screens are not empty.
   await page.goto('/?nosw=1&mute=1');
-  await page.evaluate(() => {
-    const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const roles = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX'];
-    const names = ['KAI', 'MRZ', 'JNX', 'OLI', 'R3D', 'SKY', 'VEX', 'NOA', 'TAZ', 'EMI', 'ZED', 'PIP'];
-    const list = names.map((n, i) => {
-      const o = 88 - i * 5 - (i % 3);
-      return { id: 'seed' + i, name: n, overall: o, reaction: o + 3 - (i % 4) * 2, flick: o - 2 + (i % 3) * 3, track: o - (i % 2) * 6,
-        reactionMs: 182 + i * 9, flickMs: 455 + i * 22, flickAcc: 0.95 - i * 0.02, trackPct: 0.8 - i * 0.03, role: roles[i % 4], tier: '', ts: Date.now() - i * 60000 };
-    });
-    localStorage.setItem('scouted.board.' + day, JSON.stringify(list));
-  });
+  const day = today();
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), ['scouted.board.' + day, JSON.stringify(simulatedEntries(day))]);
   await page.reload();
   await page.waitForFunction(() => (window as any).__scouted && document.body.classList.contains('ready'));
   await page.waitForTimeout(1200);

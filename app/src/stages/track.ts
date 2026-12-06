@@ -135,14 +135,15 @@ export class Track implements Stage<TrackResult> {
     g.restore();
     // live meter
     const pct = this.total > 0 ? this.onTarget / this.total : 0;
-    const bw = 360 * unit, bx = w / 2 - bw / 2, by = h - 84 * unit;
+    // top-centre, under the HUD, so the tracer from the bottom never crosses it
+    const bw = 360 * unit, bx = w / 2 - bw / 2, by = 150 * unit;
     g.fillStyle = C.ink3; g.fillRect(bx, by, bw, 12 * unit);
     g.fillStyle = C.ice; g.fillRect(bx, by, bw * pct, 12 * unit);
     text(g, `${Math.round(pct * 100)}% ON TARGET`, w / 2, by - 16 * unit, { size: 34 * unit, family: '"JetBrains Mono", monospace', weight: 600, color: C.chalk, align: 'center' });
     // Shown the whole drill whenever the button is not held, so a player who thinks they are holding sees at once that the game disagrees.
     if (!input.down) {
-      text(g, 'HOLD CLICK ON TARGET', w / 2, h * 0.2, { size: Math.max(44 * unit, 20), color: this.total < 2500 ? C.chalk : C.flare, align: 'center', track: 6 * unit, alpha: 0.6 + 0.4 * Math.sin(now / 150) });
-      text(g, 'NOT FIRING', w / 2, h * 0.2 + Math.max(36 * unit, 22), { size: Math.max(20 * unit, 13), family: '"JetBrains Mono", monospace', weight: 600, color: C.dim, align: 'center', track: 4 });
+      text(g, 'HOLD CLICK ON TARGET', w / 2, h * 0.27, { size: Math.max(44 * unit, 20), color: this.total < 2500 ? C.chalk : C.flare, align: 'center', track: 6 * unit, alpha: 0.6 + 0.4 * Math.sin(now / 150) });
+      text(g, 'NOT FIRING', w / 2, h * 0.27 + Math.max(36 * unit, 22), { size: Math.max(20 * unit, 13), family: '"JetBrains Mono", monospace', weight: 600, color: C.dim, align: 'center', track: 4 });
     }
   }
 }

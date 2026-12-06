@@ -7,6 +7,7 @@ import type { Entry, Leaderboard } from '../leaderboard';
 import { dayKey } from '../leaderboard';
 import type { Report } from '../scoring';
 
+const LIVE_URL = 'https://yan-debuger.github.io/scouted/';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const BLOCKED = new Set(['ASS', 'FUK', 'FUC', 'FCK', 'CUM', 'SEX', 'KKK', 'NIG', 'FAG', 'DIK', 'TIT', 'COK', 'NAZ', 'SHT', 'PIS', 'POO', 'WTF']);
 
@@ -112,13 +113,15 @@ export class Results {
     this.render(1);
   }
 
+  private readonly liveQr = new URLSearchParams(location.search).get('qr') === 'live';
+
   /** Link that re-renders this card on a phone (used for the QR code). */
   link(): string {
     if (!this.report) return '';
     const day = this.entry?.day ?? dayKey();
     const list = this.board.list(day);
     const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
-    return `${location.origin}${location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: day, serial: this.serial })}`;
+    return `${this.liveQr ? LIVE_URL : location.origin + location.pathname}#c=${encodeCard(this.report, { name: this.name(), rank, players: list.length, date: day, serial: this.serial })}`;
   }
 
   private meta(): CardMeta {
@@ -126,7 +129,8 @@ export class Results {
     const list = this.board.list(day);
     const rank = this.entry ? this.board.rank(this.entry.id, day) : 0;
     // QR only when a phone could actually open it: online and served over https (the deployed build).
-    const qrUrl = navigator.onLine && location.protocol === 'https:' ? this.link() : undefined;
+    // ?qr=live (demo recordings made offline on localhost) points the QR at the deployed build instead.
+    const qrUrl = this.liveQr || (navigator.onLine && location.protocol === 'https:') ? this.link() : undefined;
     return { name: this.name(), rank, players: list.length, date: day, serial: this.serial, qrUrl };
   }
 

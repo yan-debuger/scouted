@@ -107,6 +107,8 @@ export class Reaction implements Stage<ReactionResult> {
   result(): ReactionResult { return { times: this.times, falseStarts: this.falseStarts, decoyHits: this.decoyHits }; }
   progress() { return this.i / this.trials; }
   probe() { return { state: this.s }; }
+  /** True while the whole screen is a bright signal colour: the HUD switches to dark ink so it stays readable. */
+  bright() { return this.s === 'signal' || this.s === 'decoy'; }
 
   draw(g: CanvasRenderingContext2D, now: number) {
     const { w, h, unit } = this.c;
@@ -122,32 +124,46 @@ export class Reaction implements Stage<ReactionResult> {
       text(g, 'HOLD', cx, cy + 50 * unit, { size: 210 * unit, weight: 800, color: C.ink, align: 'center', track: 6 });
       return;
     }
-    // waiting room: a slowly tightening reticle so the eye has somewhere to rest
+    // waiting room: a breathing reticle with tick marks and a faint blue glow, so the screen reads as "armed", not loading
     const k = this.s === 'wait' ? Math.min(1, (now - this.t0) / 2000) : 1;
+    const breathe = 0.5 + 0.5 * Math.sin(now / 420);
     g.save();
-    g.strokeStyle = C.line; g.lineWidth = 2;
-    const r = (160 - 60 * k) * unit;
+    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, 420 * unit);
+    glow.addColorStop(0, `rgba(95,212,255,${0.05 + 0.05 * k * breathe})`); glow.addColorStop(1, 'rgba(95,212,255,0)');
+    g.fillStyle = glow; g.fillRect(cx - 420 * unit, cy - 420 * unit, 840 * unit, 840 * unit);
+    const r = (170 - 50 * k + 6 * breathe) * unit;
+    g.strokeStyle = C.ice; g.globalAlpha = 0.45; g.lineWidth = 3 * unit;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = C.dim;
+    g.globalAlpha = 0.8; g.lineWidth = 3 * unit;
+    for (let a = 0; a < 12; a++) { // tick marks, long ones on the axes
+      const ang = a * Math.PI / 6, l = (a % 3 === 0 ? 22 : 10) * unit;
+      g.beginPath(); g.moveTo(cx + Math.cos(ang) * (r + 8 * unit), cy + Math.sin(ang) * (r + 8 * unit));
+      g.lineTo(cx + Math.cos(ang) * (r + 8 * unit + l), cy + Math.sin(ang) * (r + 8 * unit + l)); g.stroke();
+    }
+    g.strokeStyle = C.chalk; g.globalAlpha = 0.6;
     for (let a = 0; a < 4; a++) {
       const ang = a * Math.PI / 2 + now / 2400;
-      g.beginPath(); g.arc(cx, cy, r + 14 * unit, ang, ang + 0.5); g.stroke();
+      g.beginPath(); g.arc(cx, cy, r + 40 * unit, ang, ang + 0.5); g.stroke();
     }
     g.restore();
     if (this.s === 'wait') {
-      text(g, 'WAIT FOR BLUE', cx, cy + 12 * unit, { size: 52 * unit, weight: 700, color: C.chalk, alpha: 0.7, align: 'center', track: 8 });
+      text(g, 'HOLD STEADY', cx, cy - 4 * unit, { size: 64 * unit, weight: 800, color: C.chalk, align: 'center', track: 8 });
+      text(g, 'CLICK WHEN IT TURNS BLUE', cx, cy + 44 * unit, { size: 28 * unit, weight: 700, color: C.ice, align: 'center', track: 6 });
     } else if (this.s === 'early') {
       text(g, 'TOO EARLY', cx, cy + 20 * unit, { size: 84 * unit, weight: 800, color: C.flare, align: 'center', track: 4 });
+      text(g, '−6 REACTION · WAIT FOR BLUE', cx, cy + 74 * unit, { size: 28 * unit, family: '"JetBrains Mono", monospace', weight: 600, color: C.chalk, align: 'center' });
     } else if (this.s === 'show') {
       const ms = Math.round(this.lastMs);
       text(g, `${ms}`, cx, cy + 34 * unit, { size: 130 * unit, weight: 600, family: '"JetBrains Mono", monospace', color: ms < 230 ? C.volt : C.chalk, align: 'center' });
       text(g, 'MS', cx, cy + 80 * unit, { size: 26 * unit, color: C.dim, align: 'center', track: 10 });
     }
-    // trial pips
+    // trial pips: big enough to count from the queue, current one outlined
     for (let i = 0; i < this.trials; i++) {
-      const x = cx + (i - (this.trials - 1) / 2) * 34 * unit;
-      g.fillStyle = i < this.times.length ? C.ice : C.line;
-      g.fillRect(x - 10 * unit, h - 90 * unit, 20 * unit, 6 * unit);
+      const x = cx + (i - (this.trials - 1) / 2) * 52 * unit;
+      g.fillStyle = i < this.times.length ? C.ice : C.ink3;
+      g.fillRect(x - 20 * unit, h - 96 * unit, 40 * unit, 10 * unit);
+      if (i === this.times.length) { g.strokeStyle = C.chalk; g.lineWidth = 2 * unit; g.strokeRect(x - 20 * unit, h - 96 * unit, 40 * unit, 10 * unit); }
     }
+    text(g, `TRIAL ${Math.min(this.times.length + 1, this.trials)} / ${this.trials}`, cx, h - 112 * unit, { size: 22 * unit, family: '"JetBrains Mono", monospace', weight: 600, color: C.chalk, alpha: 0.6, align: 'center' });
   }
 }

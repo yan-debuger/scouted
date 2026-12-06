@@ -1,3 +1,5 @@
+import { simulatedEntries } from './sim-board';
+import { PROFILES, bot } from './bot';
 import { test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { hook } from './play';
@@ -15,18 +17,10 @@ const OUT = '../docs/demo/raw';
 const W = 1920, H = 1080;
 const sleep = (page: Page, ms: number) => page.waitForTimeout(ms);
 
-/** Simulated earlier players for the booth board (labelled as simulated in the video). */
 async function seedBoard(page: Page) {
-  await page.evaluate(() => {
-    const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const roles = ['ENTRY FRAGGER', 'SNIPER', 'ANCHOR', 'FLEX', 'SNIPER', 'ANCHOR', 'ENTRY FRAGGER', 'ROOKIE'];
-    const names = ['KAI', 'MRZ', 'JNX', 'OLI', 'R3D', 'SKY', 'VEX', 'NOA'];
-    const overall = [86, 79, 74, 68, 61, 52, 41, 23];
-    localStorage.setItem('scouted.board.' + day, JSON.stringify(names.map((n, i) => {
-      const o = overall[i];
-      return { id: 's' + i, name: n, overall: o, reaction: Math.min(100, o + 4 - (i % 3) * 4), flick: o - 3 + (i % 3) * 3, track: Math.max(0, o - (i % 2) * 6), reactionMs: 188 + i * 18, flickMs: 470 + i * 45, flickAcc: 0.95 - i * 0.05, trackPct: 0.8 - i * 0.07, role: roles[i], tier: '', ts: Date.now() - (8 - i) * 240000, day };
-    })));
-  });
+  const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const entries = simulatedEntries(day);
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), ['scouted.board.' + day, JSON.stringify(entries)]);
 }
 
 test('record demo footage', async ({ browser }) => {
@@ -47,7 +41,8 @@ test('record demo footage', async ({ browser }) => {
   const T: Record<string, number> = {};
   const g = await ctx.newPage(); const g0 = Date.now();
   const mark = (k: string) => { T[k] = (Date.now() - g0) / 1000; };
-  await g.goto('/?mute=1&seed=42');
+  const rclicks: number[] = [];
+  await g.goto('/?mute=1&seed=42&qr=live');
   await g.waitForFunction(() => (window as any).__scouted && document.body.classList.contains('ready'));
   mark('attract');
 
@@ -67,23 +62,6 @@ test('record demo footage', async ({ browser }) => {
     }
   };
   const click = async () => { await g.mouse.down(); await g.mouse.up(); };
-  // Human-like flick: a curved ballistic move that overshoots a little, then a short corrective sub-movement.
-  const flickTo = async (x: number, y: number, ms: number) => {
-    const x0 = mx, y0 = my, dx = x - x0, dy = y - y0, d = Math.hypot(dx, dy) || 1;
-    const ux = dx / d, uy = dy / d, px = -uy, py = ux;
-    const os = Math.min(38, d * (0.05 + Math.random() * 0.07));
-    const ex = x + ux * os + px * (Math.random() - 0.5) * 14, ey = y + uy * os + py * (Math.random() - 0.5) * 14;
-    const bend = (Math.random() < 0.5 ? -1 : 1) * d * (0.06 + Math.random() * 0.08);
-    const cx = (x0 + ex) / 2 + px * bend, cy = (y0 + ey) / 2 + py * bend;
-    const steps = Math.max(6, Math.round(ms * 0.78 / 12));
-    for (let i = 1; i <= steps; i++) {
-      const k = i / steps, t = k * k * k * (10 - 15 * k + 6 * k * k);
-      mx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * ex;
-      my = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * ey;
-      await g.mouse.move(mx, my); await sleep(g, ms * 0.78 / steps);
-    }
-    await glide(x, y, ms * 0.3);
-  };
 
   // 1 — attract: idle cursor drifting
   await g.mouse.move(mx, my);
@@ -91,57 +69,16 @@ test('record demo footage', async ({ browser }) => {
   await glide(W * 0.22, H * 0.56, 500);
   mark('click'); await click();
 
-  // 3 — reaction, with one deliberate false start on trial 1
-  await g.waitForFunction(() => (window as any).__scouted.stage() === 'reaction');
-  mark('reaction');
-  let early = false;
-  while ((await hook(g, 'stage')) === 'reaction') {
-    const p: any = await hook(g, 'probe');
-    if (!early && p?.state === 'wait') { await sleep(g, 500); const q: any = await hook(g, 'probe'); if (q?.state === 'wait') { mark('early'); await click(); early = true; } }
-    if (p?.state === 'signal') { await sleep(g, 175 + Math.random() * 70); await click(); }
-    await sleep(g, 8);
-  }
-
-  // 4 — flick
-  await g.waitForFunction(() => (window as any).__scouted.stage() === 'flick');
-  mark('flick');
-  let i = 0;
-  while ((await hook(g, 'stage')) === 'flick') {
-    const p: any = await hook(g, 'probe');
-    if (p?.state === 'target') {
-      await sleep(g, 90 + Math.random() * 60);
-      const miss = i === 4;
-      await flickTo(p.x + (miss ? p.r * 2.2 : (Math.random() - 0.5) * p.r * 0.9), p.y + (Math.random() - 0.5) * p.r * 0.9, 230 + Math.random() * 110);
-      await click();
-      if (miss) { await glide(p.x, p.y, 90); await click(); }
-      i++;
-    }
-    await sleep(g, 8);
-  }
-
-  // 5 — tracking
-  await g.waitForFunction(() => (window as any).__scouted.stage() === 'track');
-  mark('track');
-  let pressed = false; const t0 = Date.now();
-  // Human-like tracking: aim at where the target was ~90 ms ago plus a guess of its motion, with hand noise,
-  // so direction changes cost a moment of drift, as they do for people.
-  const hist: { t: number; x: number; y: number }[] = [];
-  let nx = 0, ny = 0;
-  while ((await hook(g, 'stage')) === 'track') {
-    const p: any = await hook(g, 'probe');
-    if (p?.x !== undefined) {
-      const now = Date.now(); hist.push({ t: now, x: p.x, y: p.y });
-      while (hist.length > 2 && hist[1].t < now - 90) hist.shift();
-      const h0 = hist[0], h1 = hist[hist.length - 1], dt = Math.max(1, h1.t - h0.t);
-      const tx = h0.x + (h1.x - h0.x) / dt * 60, ty = h0.y + (h1.y - h0.y) / dt * 60;
-      nx += -nx * 0.1 + (Math.random() - 0.5) * p.r * 0.18; ny += -ny * 0.1 + (Math.random() - 0.5) * p.r * 0.12;
-      mx += (tx + nx - mx) * 0.5; my += (ty + ny - my) * 0.5;
-      await g.mouse.move(mx, my);
-      if (!pressed && Date.now() - t0 > 500) { await g.mouse.down(); pressed = true; }
-    }
-    await sleep(g, 10);
-  }
-  if (pressed) await g.mouse.up();
+  // 3–5 — the three drills, played by the in-page "good" bot (curved flicks, human reaction spread, lagged tracking).
+  // It runs on the page's own frames, so test-runner latency can't make it play worse or better than its profile.
+  await g.waitForFunction(() => (window as any).__scouted.phase() !== 'attract');
+  const good = PROFILES.find((x) => x.name === 'good')!;
+  await g.evaluate(bot, { p: good, seed: 7, earlyOnce: true, x0: mx, y0: my });
+  const bm: any = await g.evaluate(() => (window as any).__botMarks);
+  const rel = (t: number) => (t - g0) / 1000;
+  T.reaction = rel(bm.reaction); T.flick = rel(bm.flick); T.track = rel(bm.track); if (bm.early) T.early = rel(bm.early);
+  rclicks.push(...bm.rclicks.map(rel));
+  mx = W / 2; my = H / 2;
 
   // 6 — card, initials, PNG
   await g.waitForFunction(() => (window as any).__scouted.phase() === 'results');
@@ -155,14 +92,15 @@ test('record demo footage', async ({ browser }) => {
     for (let k = 0; k < n; k++) { await click(); await sleep(g, 40); }
   }
   mark('signed');
-  await sleep(g, 5000); // let the booth screen show the new name before saving
+  await sleep(g, 3000); // let the booth screen show the new name before saving
   const save = g.locator('[data-act=save]');
   const sb = await save.boundingBox();
   await glide(sb!.x + sb!.width / 2, sb!.y + sb!.height / 2, 400);
   const dl = g.waitForEvent('download');
   mark('save'); await click();
   await (await dl).saveAs(`${OUT}/card.png`);
-  await sleep(g, 7500);
+  await sleep(g, 6500);
+  const cardLink: string = await hook(g, 'cardLink');
 
   // 8 — next player → attract
   const next = g.locator('[data-act=next]');
@@ -173,10 +111,20 @@ test('record demo footage', async ({ browser }) => {
   mark('end');
 
   T.report = (await hook<any>(g, 'report'))?.overall ?? -1;
+  (T as any).rclicks = rclicks;
   writeFileSync(`${OUT}/timeline.json`, JSON.stringify(T, null, 2));
   const gv = g.video(), bv = b.video();
   await g.close(); await b.close();
   await gv?.saveAs(`${OUT}/game.webm`); await bv?.saveAs(`${OUT}/board.webm`);
   await gv?.delete(); await bv?.delete();
   await ctx.close();
+
+  // Phone shot: the link inside the card's QR code, opened on a phone-sized screen (same build, local copy).
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, recordVideo: { dir: OUT, size: { width: 390, height: 844 } } });
+  const ph = await phone.newPage();
+  await ph.goto('/?mute=1' + cardLink.slice(cardLink.indexOf('#')));
+  await sleep(ph, 1500); await ph.mouse.wheel(0, 300); await sleep(ph, 2500); await ph.mouse.wheel(0, -300); await sleep(ph, 2000);
+  const pv = ph.video(); await ph.close();
+  await pv?.saveAs(`${OUT}/phone.webm`); await pv?.delete();
+  await phone.close();
 });

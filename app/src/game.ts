@@ -81,20 +81,31 @@ export class Game {
       if (document.hidden) { this.sfx.beam(false, 0); this.sfx.setPulse(0); this.hiddenAt = performance.now(); }
       else if (this.hiddenAt && performance.now() - this.hiddenAt > 2000 && this.phase !== 'attract' && this.phase !== 'results') { this.toAttract(); this.op('RUN VOID — WINDOW WAS HIDDEN'); }
     });
-    // Small window (a judge in a browser tab, a laptop on a trackpad): offer fullscreen before the run.
-    this.fsBtn.type = 'button'; this.fsBtn.className = 'btn fs-hint'; this.fsBtn.hidden = true;
-    this.fsBtn.textContent = 'SMALL WINDOW · GO FULLSCREEN';
+    // Attract-screen tools (top right): sound and fullscreen, so a judge in a browser tab finds them without hotkeys.
+    // In a small window the fullscreen button says why it matters.
+    this.tools.className = 'tools';
+    this.fsBtn.type = 'button'; this.fsBtn.className = 'btn tool';
     this.fsBtn.addEventListener('click', () => { this.sfx.unlock(); this.sfx.ui(); void document.documentElement.requestFullscreen?.(); });
-    document.body.append(this.fsBtn);
+    this.muteBtn.type = 'button'; this.muteBtn.className = 'btn tool';
+    this.muteBtn.addEventListener('click', () => { this.sfx.unlock(); this.sfx.setMuted(!this.sfx.muted); this.sfx.ui(); this.updateFsHint(); });
+    this.tools.append(this.muteBtn, this.fsBtn);
+    document.body.append(this.tools);
     document.addEventListener('fullscreenchange', () => this.updateFsHint());
     this.resize();
     this.demo.x = this.demo.tx = this.w * 0.75; this.demo.y = this.demo.ty = this.h * 0.4;
     requestAnimationFrame((t) => { this.last = t; this.loop(t); });
   }
 
+  private readonly tools = document.createElement('div');
   private readonly fsBtn = document.createElement('button');
+  private readonly muteBtn = document.createElement('button');
   private updateFsHint() {
-    this.fsBtn.hidden = !(this.phase === 'attract' && Math.min(this.w, this.h) < 600 && document.fullscreenEnabled && !document.fullscreenElement);
+    this.tools.hidden = this.phase !== 'attract';
+    const small = Math.min(this.w, this.h) < 600;
+    this.fsBtn.hidden = !document.fullscreenEnabled || !!document.fullscreenElement;
+    this.fsBtn.textContent = small ? 'SMALL WINDOW · GO FULLSCREEN' : 'FULLSCREEN';
+    this.fsBtn.classList.toggle('hot', small);
+    this.muteBtn.textContent = this.sfx.muted ? 'SOUND OFF' : 'SOUND ON';
   }
 
   private refreshTop() { this.top = this.board.list().slice(0, 5); }
@@ -194,7 +205,7 @@ export class Game {
       }
       case 'KeyB': window.open(`${location.pathname}?board=1`, 'scouted-board', 'popup'); this.op('BOARD WINDOW OPENED'); break;
       case 'KeyF': if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); break;
-      case 'KeyM': this.sfx.setMuted(!this.sfx.muted); this.op(this.sfx.muted ? 'MUTED' : 'SOUND ON'); break;
+      case 'KeyM': this.sfx.setMuted(!this.sfx.muted); this.updateFsHint(); this.op(this.sfx.muted ? 'MUTED' : 'SOUND ON'); break;
       case 'KeyD': this.debug = !this.debug; break;
       case 'KeyH': this.op('ESC abort · ALT+SHIFT: K clear day · B board · F fullscreen · M mute · D debug', 6000); break;
     }
@@ -415,7 +426,8 @@ export class Game {
   private drawHud(g: CanvasRenderingContext2D) {
     const u = this.unit;
     const y = 64 * u;
-    text(g, 'SCOUTED', 60 * u, y, { size: 30 * u, weight: 800, color: C.chalk, track: 4 });
+    const ink = this.phase === 'stage' && this.stage?.bright?.() ? C.ink : C.chalk;
+    text(g, 'SCOUTED', 60 * u, y, { size: 30 * u, weight: 800, color: ink, track: 4 });
     const segW = 220 * u, gap = 10 * u, x0 = this.w - 60 * u - segW * 3 - gap * 2;
     STAGES.forEach((s, i) => {
       const x = x0 + i * (segW + gap);
@@ -423,7 +435,7 @@ export class Game {
       g.fillStyle = C.ink3; g.fillRect(x, y - 8 * u, segW, 8 * u);
       g.fillStyle = i === this.si ? C.volt : C.ice; g.fillRect(x, y - 8 * u, segW * p, 8 * u);
       // Readable from the queue (~2 m): big condensed caps, inactive drills still legible.
-      text(g, `${String(i + 1).padStart(2, '0')} ${s.title}`, x, y - 20 * u, { size: 26 * u, weight: 700, color: C.chalk, alpha: i === this.si ? 1 : 0.55, track: 2 });
+      text(g, `${String(i + 1).padStart(2, '0')} ${s.title}`, x, y - 20 * u, { size: 26 * u, weight: 700, color: ink, alpha: i === this.si ? 1 : 0.55, track: 2 });
     });
   }
 

@@ -63,8 +63,11 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
 
   text(g, 'PROJECTED ROLE', P, 400, { size: 26, weight: 700, color: '#4d4a42', track: 6 });
   text(g, r.role, P - 2, 470, { size: 76, weight: 800, color: C.paperInk, track: 2 });
-  g.font = font(28, 500); g.fillStyle = '#25282d';
-  wrap(g, r.roleLine, P, 515, 560, 34);
+  // one line, shrunk to fit beside the stamp (a wrapped second line would hit COMBINE RESULTS)
+  g.font = font(27, 500);
+  const rl = Math.max(20, Math.min(27, 27 * 540 / g.measureText(r.roleLine).width));
+  g.font = font(rl, 500); g.fillStyle = '#25282d';
+  g.fillText(r.roleLine, P, 515);
 
   // overall block
   const ox = 690, oy = 160;
@@ -92,7 +95,7 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
   const rows: { label: string; value: string; sub: string; you: number; pro: number; proV: string }[] = [
     { label: 'REACTION', value: r.reactionMs ? `${r.reactionMs} ms` : '—', sub: `median of 5 · best ${r.reactionBest || '—'} ms · ${r.falseStarts} early · ${r.decoyHits} decoy`, you: r.reaction, pro: PRO_BASELINE.reaction, proV: `${PRO_BASELINE.reactionMs} ms` },
     { label: 'FLICK', value: r.flickMs ? `${r.flickMs} ms` : '—', sub: `${Math.round(r.flickAcc * 100)}% accuracy · ${Math.round(r.flickPrecision * 100)}% center precision`, you: r.flick, pro: PRO_BASELINE.flick, proV: `${PRO_BASELINE.flickMs} ms · ${Math.round(PRO_BASELINE.flickAcc * 100)}%` },
-    { label: 'TRACKING', value: `${Math.round(r.trackPct * 100)}%`, sub: 'time on target while firing a strafing target', you: r.track, pro: PRO_BASELINE.track, proV: `${Math.round(PRO_BASELINE.trackPct * 100)}%` }
+    { label: 'TRACKING', value: `${Math.round(r.trackPct * 100)}%`, sub: 'time on a strafing target while firing', you: r.track, pro: PRO_BASELINE.track, proV: `${Math.round(PRO_BASELINE.trackPct * 100)}%` }
   ];
   let y = 640;
   g.fillStyle = C.paperInk; g.fillRect(P, y - 50, W - 2 * P, 3);
@@ -110,7 +113,9 @@ export function drawCard(cv: HTMLCanvasElement, r: Report, m: CardMeta, reveal =
 
   // scout's note
   text(g, "SCOUT'S NOTE", P, y - 10, { size: 24, weight: 700, color: '#4d4a42', track: 5 });
-  text(g, scoutNote(r), P + 210, y - 10, { size: 30, weight: 600, color: C.paperInk });
+  const note = scoutNote(r), noteW = W - 2 * P - 210; // long notes shrink to stay on the paper
+  g.font = font(30, 600);
+  text(g, note, P + 210, y - 10, { size: Math.min(30, 30 * noteW / g.measureText(note).width), weight: 600, color: C.paperInk });
 
   // footer
   const fy = H - 118;
@@ -137,16 +142,6 @@ export function scoutNote(r: Report): string {
   if (worst === 'reaction' && r.falseStarts + r.decoyHits > 0) work = 'Next rep: trust the signal, not the guess.';
   if (best === worst || r.overall >= 90) work = 'Ready for a tryout.';
   return `${strong} ${work}`;
-}
-
-function wrap(g: CanvasRenderingContext2D, s: string, x: number, y: number, maxW: number, lh: number) {
-  const words = s.split(' ');
-  let line = '';
-  for (const w of words) {
-    const t = line ? `${line} ${w}` : w;
-    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); line = w; y += lh; } else line = t;
-  }
-  if (line) g.fillText(line, x, y);
 }
 
 function drawQr(g: CanvasRenderingContext2D, url: string, x: number, y: number, size: number) {
