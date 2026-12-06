@@ -3,9 +3,10 @@
  * Edits the demo video from the footage recorded by app/e2e/video.spec.ts.
  *   1. VIDEO=1 npx playwright test video        (in app/)  → docs/demo/raw/
  *   2. node scripts/make-video.mjs                          → docs/demo/scouted-demo.mp4
- * Narration is synthesized with macOS `say`; captions and the end card are rendered with the
- * game's own fonts in headless Chromium; ffmpeg cuts, overlays and mixes. Needs FFMPEG (path to
- * ffmpeg with libx264) or ffmpeg on PATH.
+ * Narration: a local open-source TTS model (Qwen3-TTS via mlx-audio, see scripts/tts.py; set
+ * TTS_PYTHON to that venv's python), with macOS `say` only as a fallback (TTS=say). Captions and
+ * the end card are rendered with the game's own fonts in headless Chromium; ffmpeg cuts, overlays
+ * and mixes. Needs FFMPEG (path to ffmpeg with libx264) or ffmpeg on PATH.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,8 @@ const RAW = join(ROOT, 'docs/demo/raw');
 const WORK = join(ROOT, 'docs/demo/work');
 const OUT = join(ROOT, 'docs/demo/scouted-demo.mp4');
 const FF = process.env.FFMPEG || 'ffmpeg';
-const VOICE = process.env.VOICE || 'Samantha';
+const TTS = process.env.TTS || 'qwen';
+const TTS_PYTHON = process.env.TTS_PYTHON || 'python3';
 mkdirSync(WORK, { recursive: true });
 
 const T = JSON.parse(readFileSync(join(RAW, 'timeline.json'), 'utf8'));
@@ -41,13 +43,21 @@ const lines = [
   { id: 'n5', at: at(T.track) + 0.2, text: 'Drill three: tracking. Stay on a strafing target, and keep firing.' },
   { id: 'n6', at: at(T.results) + 0.3, text: 'Then you get your scouting report: reaction, flick and tracking, against illustrative pro baselines, a projected role, and a card you can sign and save.' },
   { id: 'n7', at: oB + 0.3, text: "A second screen shows today's top prospects. It updates live, and this whole run was recorded with the network switched off." },
-  { id: 'n8', at: oC + 0.4, text: 'It resets itself for the next player. Built with JetBrains WebStorm. SCOUTED.' }
+  { id: 'n8', at: oC + 0.4, text: 'It resets itself for the next player. Built with JetBrains WebStorm and Junie. SCOUTED.' }
 ];
 const probe = (f) => { try { execFileSync(FF, ['-hide_banner', '-i', f], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return e.stderr.toString(); } return ''; };
+if (TTS === 'qwen') {
+  writeFileSync(join(WORK, 'lines.json'), JSON.stringify(lines.map(({ id, text }) => ({ id, text }))));
+  execFileSync(TTS_PYTHON, [join(ROOT, 'scripts/tts.py'), join(WORK, 'lines.json'), WORK], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const rep = JSON.parse(readFileSync(join(WORK, 'tts-report.json'), 'utf8'));
+  const bad = rep.filter((r) => r.match < 0.9);
+  if (bad.length) throw new Error(`TTS check failed: ${bad.map((r) => `${r.id} (${r.match}) heard "${r.heard}"`).join('; ')}`);
+}
 for (const l of lines) {
-  const aiff = join(WORK, `${l.id}.aiff`), wav = join(WORK, `${l.id}.wav`);
-  execFileSync('say', ['-v', VOICE, '-r', '182', '-o', aiff, l.text]);
-  execFileSync(FF, ['-v', 'error', '-y', '-i', aiff, '-ar', '48000', '-ac', '2', wav]);
+  const src = TTS === 'qwen' ? join(WORK, `${l.id}.wav`) : join(WORK, `${l.id}.aiff`), wav = join(WORK, `${l.id}-48k.wav`);
+  if (TTS !== 'qwen') execFileSync('say', ['-v', process.env.VOICE || 'Samantha', '-o', src, l.text]);
+  // trim leading/trailing silence, 48 kHz stereo, broadcast-ish loudness
+  execFileSync(FF, ['-v', 'error', '-y', '-i', src, '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-ac', '2', wav]);
   const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(probe(wav));
   l.len = m ? +m[2] * 60 + +m[3] : 0;
   l.file = wav;
@@ -84,7 +94,7 @@ html,body{margin:0;width:1920px;height:1080px;background:transparent;overflow:hi
 const overlays = [
   { id: 'cap-intro', from: 0.6, to: 9.5, html: `<div class="cap attract"><div class="chip">REAL BUILD · REAL-TIME PLAY BY AN AUTOMATED TEST BOT</div><div class="chip ice">NETWORK OFF · RUNNING FROM THE SERVICE WORKER</div></div>` },
   { id: 'cap-board', from: oB + 0.2, to: oC - 0.2, html: `<div class="cap board"><div class="chip ice">SECOND SCREEN · ?board=1 · SAME MACHINE · NO NETWORK</div><div class="chip flare">EARLIER BOARD ENTRIES ARE SIMULATED FOR THIS DEMO</div></div>` },
-  { id: 'end', from: oEnd, to: total, html: `<div class="end"><h1>SCOUTED</h1><div class="tag">A 60-SECOND AIM COMBINE FOR ESPORTS EVENT BOOTHS</div><div class="row"><b>PLAY</b>&nbsp; yan-debuger.github.io/scouted</div><div class="row"><b>CODE</b>&nbsp; github.com/yan-debuger/scouted · MIT</div><div class="row"><b>BUILT WITH</b>&nbsp; JetBrains WebStorm · TypeScript · Vite</div><div class="small">INDEPENDENT FAN PROJECT · PRO BASELINES ARE ILLUSTRATIVE, NOT REAL PLAYER DATA</div></div>` }
+  { id: 'end', from: oEnd, to: total, html: `<div class="end"><h1>SCOUTED</h1><div class="tag">A 60-SECOND AIM COMBINE FOR ESPORTS EVENT BOOTHS</div><div class="row"><b>PLAY</b>&nbsp; yan-debuger.github.io/scouted</div><div class="row"><b>CODE</b>&nbsp; github.com/yan-debuger/scouted · MIT</div><div class="row"><b>BUILT WITH</b>&nbsp; JetBrains WebStorm + Junie · TypeScript · Vite</div><div class="small">INDEPENDENT FAN PROJECT · PRO BASELINES ARE ILLUSTRATIVE, NOT REAL PLAYER DATA</div></div>` }
 ];
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -120,7 +130,7 @@ overlays.forEach((o, i) => {
 });
 fc.push(`[${last}]fade=t=in:st=0:d=0.6,fade=t=out:st=${(total - 0.8).toFixed(2)}:d=0.8[vout]`);
 lines.forEach((l, i) => { const ms = Math.round(l.at * 1000); fc.push(`[${2 + nO + i}:a]adelay=${ms}|${ms}[n${i}]`); });
-fc.push(`${lines.map((_, i) => `[n${i}]`).join('')}amix=inputs=${lines.length}:normalize=0,apad,atrim=0:${total.toFixed(2)},volume=1.6[aout]`);
+fc.push(`${lines.map((_, i) => `[n${i}]`).join('')}amix=inputs=${lines.length}:normalize=0,apad,atrim=0:${total.toFixed(2)}[aout]`);
 
 execFileSync(FF, ['-v', 'error', '-y', ...inputs, '-filter_complex', fc.join(';'), '-map', '[vout]', '-map', '[aout]',
   '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '25', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-t', total.toFixed(2), OUT], { stdio: 'inherit' });
