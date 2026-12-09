@@ -7,7 +7,7 @@ junie --skip-update-check --max-steps=50 --share-anonymous-statistics=false --lo
       --output-format=json --json-output-file=output.json --task="$(cat TASK.md)"
 ```
 
-- **Why this task:** an outside review of the demo (Gemini) said the tracking drill gives no feedback when you drift off the target. This is a small, self-contained game-feel feature with a testable core, a good fit for an agent.
+- **Why this task:** an outside review of the demo (our review agent, running on a different model) said the tracking drill gives no feedback when you drift off the target. This is a small, self-contained game-feel feature with a testable core, a good fit for an agent.
 - **Model:** Junie Lite (`junie-lite/gpt-6-luna`), 30 LLM calls, reported cost $0.00 (free tier). Usage is in `output.json`.
 - **What it ran:** `npx tsc --noEmit -p .`, `npx vitest run` (25 tests pass), and `git diff` to check its own work (see `run.log`).
 - **Files it changed:** `src/stages/track.ts`, `src/core/audio.ts`, new `tests/track.test.ts` (`changes.diff`). Nothing else, as instructed.

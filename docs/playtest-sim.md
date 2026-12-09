@@ -26,7 +26,7 @@ These parameters are our assumptions, loosely based on public reaction-time and 
 
 **Role spread, 30 runs:** ANCHOR 11 · FLEX 7 · ROOKIE 6 · SNIPER 3 · ENTRY FRAGGER 3 (before: ANCHOR 24 · ROOKIE 6). Every role now appears. Overall scores dropped about 10 points for good and elite players because tracking no longer hands out 100. Good bots now land in Academy Prospect and elite in Pro Ready.
 
-**How the final curve was chosen (with Gemini, 2026-12-06).** We agreed on a test before tuning: all five roles must appear and no role may exceed 40 % of the 30 runs. A first cut (55 % → 33, 85 % → 68) passed. A softer one Gemini suggested so that good players score higher (55 % → 40, 85 % → 76) failed: ANCHOR 15 of 30 and no SNIPER. The final curve, 55 % → 34 and 85 % → 70, passes with ANCHOR at 37 %. The strong bot tracks better than the elite bot (94 % vs 87 %); that comes from the bot's prediction model, not from the game.
+**How the final curve was chosen (with our review agent, 2026-12-06).** We agreed on a test before tuning: all five roles must appear and no role may exceed 40 % of the 30 runs. A first cut (55 % → 33, 85 % → 68) passed. A softer one the review agent suggested so that good players score higher (55 % → 40, 85 % → 76) failed: ANCHOR 15 of 30 and no SNIPER. The final curve, 55 % → 34 and 85 % → 70, passes with ANCHOR at 37 %. The strong bot tracks better than the elite bot (94 % vs 87 %); that comes from the bot's prediction model, not from the game.
 
 Reproduce: `PLAYTEST=1 npx playwright test playtest` in `app/`. The per-run rows are written to `app/test-results/playtest-*.md`.
 

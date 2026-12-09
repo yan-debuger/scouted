@@ -1,6 +1,6 @@
 # SCOUTED — demo video script
 
-## v4 as cut (2026-12-06 15:03 · cc)
+## v4 as cut (2026-12-06 15:03 · coding agent)
 
 77.4 s, 1920×1080 at 60 fps. Built by `scripts/make-video.mjs` from the stepped-clock recording in `app/e2e/video.spec.ts`; the edit list and these times are written to `docs/demo/work/edl.json` on every build.
 
@@ -23,11 +23,11 @@ Sound: the game's own Web Audio (rendered on the frame clock, cut with the pictu
 | n9 | 1:03.7–1:11.6 | JetBrains WebStorm's inspector checked every milestone, and Junie, JetBrains' coding agent, built and tested parts of the game. |
 | n10 | 1:13.5–1:15.5 | SCOUTED. Built for the booth. |
 
-## Original plan (2026-12-06 07:50 · claude)
+## Original plan (2026-12-06 07:50 · planning agent)
 
 (target 2:30, hard limit < 3:00)
 
-> claude 2026-12-06 07:50. Record real play at 60 fps (Playwright video or `screencapture -v`), 1920×1080. Narration via macOS `say` or the user's voice. Use real plays only; if the booth board needs many entries, label the shot "simulated booth session". (2026-12-06 07:50 · claude)
+> Planning agent, 2026-12-06 07:50. Record real play at 60 fps (Playwright video or `screencapture -v`), 1920×1080. Narration via macOS `say` or the user's voice. Use real plays only; if the booth board needs many entries, label the shot "simulated booth session". (2026-12-06 07:50 · planning agent)
 
 | # | Time | On screen | Narration |
 |---|---|---|---|

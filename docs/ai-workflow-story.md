@@ -4,10 +4,10 @@
 
 ## The setup
 
-SCOUTED was built by a small "studio" of AI roles, with one human approving the decisions that matter:
+SCOUTED was built by Yan's Debugger Crew, my multi-agent AI team, set up as a small "studio" of AI roles, with one human approving the decisions that matter:
 
-- **Designer / reviewer (Claude, chat):** read the hackathon rules, picked the concept (a 60-second aim combine that ends in a scouting card), wrote the spec and a step-by-step handoff file, and reviews each milestone.
-- **Builder (Claude Code, an agentic coding tool):** turned the handoff into code, tests and docs, and logged every finished step in a shared project log, so the designer could review without reading a chat transcript.
+- **Designer / reviewer (our planning agent):** read the hackathon rules, picked the concept (a 60-second aim combine that ends in a scouting card), wrote the spec and a step-by-step handoff file, and reviews each milestone.
+- **Builder (our coding agent):** turned the handoff into code, tests and docs, and logged every finished step in a shared project log, so the designer could review without reading a chat transcript.
 - **Independent reviewer (JetBrains WebStorm):** ran the IDE's full inspection suite from the command line on every milestone. It is a different tool with different rules, so it catches things the AI that wrote the code does not.
 - **Second coding agent (JetBrains Junie):** given narrow, reviewable tasks from the command line, in a throwaway copy of the repo, with the result checked before it was merged.
 - **Human:** owns accounts, money and final calls: signing in to services, choosing where to deploy, recording and posting the video.

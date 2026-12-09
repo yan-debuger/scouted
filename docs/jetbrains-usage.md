@@ -22,7 +22,7 @@ The first run (`20261206-0705-baseline`) flagged, among others:
 
 Fixes are in commit `09b0373`. The follow-up run (`20261206-0706-after-fixes`) shows what remains: CSS selectors that WebStorm cannot see being used (the classes are added from TypeScript at runtime) and icon paths that live in Vite's `public/` folder. Both are false positives, so we left them.
 
-**Third run (`20261206-1018-after-gemini-review`)**, after a round of design fixes: 28 findings. We fixed the real ones: British spellings in new comments and a drill-playing sequence duplicated across two end-to-end tests (now one `playDrills()` helper in `e2e/play.ts`). The rest are the same kinds of false positives as before (CSS classes set from TypeScript, test hooks only called from Playwright, public-folder icons) plus one intentional duplicate: the in-page bot carries its own copy of the seeded RNG because it is serialized into the page.
+**Third run (`20261206-1018-after-design-review`)**, after a round of design fixes: 28 findings. We fixed the real ones: British spellings in new comments and a drill-playing sequence duplicated across two end-to-end tests (now one `playDrills()` helper in `e2e/play.ts`). The rest are the same kinds of false positives as before (CSS classes set from TypeScript, test hooks only called from Playwright, public-folder icons) plus one intentional duplicate: the in-page bot carries its own copy of the seeded RNG because it is serialized into the page.
 
 **How to reproduce:** `scripts/webstorm-inspect.sh <label>` (WebStorm installed and closed; set `WEBSTORM_APP` if it is not in /Applications).
 
@@ -40,4 +40,4 @@ Fixes are in commit `09b0373`. The follow-up run (`20261206-0706-after-fixes`) s
 
 ## Other AI tools (for transparency)
 
-Most of the code was written with Claude Code (Anthropic) as the main coding agent, with tests (Vitest, Playwright) as the check on every change. JetBrains tools were used as described above. See `docs/ai-workflow-story.md` for the full workflow.
+Most of the code was written by the coding agent of Yan's Debugger Crew, my multi-agent AI team, with tests (Vitest, Playwright) as the check on every change. JetBrains tools were used as described above. See `docs/ai-workflow-story.md` for the full workflow.
