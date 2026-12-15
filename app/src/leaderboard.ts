@@ -37,7 +37,7 @@ function safeSet(key: string, v: string): boolean { try { localStorage.setItem(k
 
 export class Leaderboard {
   private chan: BroadcastChannel | null = null;
-  private mem = new Map<string, Entry[]>();
+  private unsaved = new Map<string, Entry[]>();
   onMsg: (m: BoardMsg) => void = () => {};
 
   constructor() {
@@ -51,22 +51,27 @@ export class Leaderboard {
   }
 
   list(day = dayKey()): Entry[] {
-    // This window's own writes win: if localStorage is full or blocked, memory is the truth.
-    const m = this.mem.get(day);
+    // A successful write is shared. Only a failed write needs a local override.
+    const m = this.unsaved.get(day);
     if (m) return m;
     const raw = safeGet(PREFIX + day);
     if (raw) {
       try { const v = JSON.parse(raw) as Entry[]; if (Array.isArray(v)) return v; } catch { /* corrupt: start fresh */ }
     }
-    return this.mem.get(day) ?? [];
+    return [];
   }
 
   private save(day: string, list: Entry[]) {
     list.sort((a, b) => b.overall - a.overall || a.ts - b.ts);
     if (list.length > KEEP) list.length = KEEP;
-    this.mem.set(day, list);
     const json = JSON.stringify(list);
-    if (!safeSet(PREFIX + day, json)) { this.prune(3); safeSet(PREFIX + day, json); }
+    let saved = safeSet(PREFIX + day, json);
+    if (!saved) {
+      this.prune(3);
+      saved = safeSet(PREFIX + day, json);
+    }
+    if (saved) this.unsaved.delete(day);
+    else this.unsaved.set(day, list);
     this.prune();
   }
 
@@ -111,8 +116,10 @@ export class Leaderboard {
 
   clearToday() {
     const day = dayKey();
-    this.mem.delete(day);
-    try { localStorage.removeItem(PREFIX + day); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(PREFIX + day);
+      this.unsaved.delete(day);
+    } catch { this.unsaved.set(day, []); }
     this.post({ type: 'clear', day });
   }
 

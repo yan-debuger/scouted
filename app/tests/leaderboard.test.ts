@@ -130,6 +130,35 @@ describe('offline daily leaderboard', () => {
     expect(leaderboard.rank(added.id)).toBe(1);
   });
 
+  it('keeps both scores when two windows take turns adding and renaming', () => {
+    const first = new Leaderboard();
+    const second = new Leaderboard();
+    const a = first.add(report(70), 'AAA');
+    const b = second.add(report(90), 'BBB');
+    first.rename(a.id, 'NEW');
+    expect(second.list().map(e => e.name)).toEqual(['BBB', 'NEW']);
+    expect(first.rank(b.id)).toBe(1);
+    expect(new Leaderboard().list().map(e => e.name)).toEqual(['BBB', 'NEW']);
+  });
+
+  it('does not restore a board cleared from another window', () => {
+    const first = new Leaderboard();
+    first.add(report(90), 'OLD');
+    new Leaderboard().clearToday();
+    first.add(report(70), 'NEW');
+    expect(new Leaderboard().list().map(e => e.name)).toEqual(['NEW']);
+  });
+
+  it('returns to shared storage after a failed write is recovered', () => {
+    const first = new Leaderboard();
+    storageWriteThrows = true;
+    first.add(report(70), 'MEM');
+    storageWriteThrows = false;
+    first.add(report(90), 'NEW');
+    new Leaderboard().add(report(80), 'EXT');
+    expect(first.list().map(e => e.name)).toEqual(['NEW', 'EXT', 'MEM']);
+  });
+
   it('clears today’s board', () => {
     const leaderboard = new Leaderboard();
     const added = leaderboard.add(report(75), 'CLR');
