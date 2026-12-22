@@ -34,9 +34,18 @@ Fixes are in commit `09b0373`. The follow-up run (`20261206-0706-after-fixes`) s
 
 **Result:** Junie added `app/tests/leaderboard.test.ts` with six tests: day keys, sort order and ranks, renaming on one day only, 14-day pruning, the in-memory fallback when browser storage is full, and clearing today's board. It ran the suite once to check (all green), changed nothing else, and reported no bugs. We reviewed the file and merged it unchanged. 19 LLM calls, reported cost $0.00.
 
-**How to reproduce:** `scripts/junie.sh --max-steps=40 --task="$(cat docs/junie-runs/20261206-0840-leaderboard-tests/TASK.md)"` from `app/` (set `JUNIE` if `junie` is not on your PATH).
-
 **Second task (2026-12-06): a game-feel feature.** An outside review of the demo said the tracking drill gives no feedback when you drift off the target. We gave Junie a scoped spec: a pure `lockBroke()` helper, a particle burst, a quiet "slip" sound and a short flare-coloured stutter on the tracer when a held lock breaks, plus unit tests, without touching scoring or movement. It changed exactly the three allowed files, ran the type check and the full suite (25 tests pass), and we merged it after review with two cosmetic touches. 30 LLM calls, reported cost $0.00. Everything is archived in [`docs/junie-runs/20261206-1015-track-lock-feedback/`](junie-runs/20261206-1015-track-lock-feedback/).
+
+**How to reproduce:** the current code already contains what Junie wrote, so start from the commit just before each run. From the repo root:
+
+```bash
+repo="$PWD"
+git worktree add --detach ../scouted-junie 5c219f8
+cd ../scouted-junie/app && npm ci
+"$repo/scripts/junie.sh" --max-steps=40 --task="$(cat "$repo/docs/junie-runs/20261206-0840-leaderboard-tests/TASK.md")"
+```
+
+For the second task, use commit `f897833`, `--max-steps=50` and the `TASK.md` in `20261206-1015-track-lock-feedback`. Set `JUNIE` if `junie` is not on your PATH. The output flags we used are in each `REVIEW.md`. Expect the same kind of change, not the same lines.
 
 ## Other AI tools (for transparency)
 
