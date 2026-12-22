@@ -1,6 +1,6 @@
 # Devpost submission draft: SCOUTED
 
-*Draft text for the Devpost form (Category 3, Event Mini Game). Each section maps to one field. Copy and paste; replace `<YOUTUBE_URL>` once the video is uploaded.*
+*Draft text for the Devpost form (Category 3, Event Mini Game). Each section maps to one field. Copy and paste.*
 
 ---
 
@@ -16,7 +16,7 @@ A 60-second, mouse-only aim combine for esports booths. Three drills (reaction, 
 - Code (MIT): https://github.com/yan-debuger/scouted
 
 ## Video
-<YOUTUBE_URL>
+https://youtu.be/J2hWU7fnaAo
 
 ## Built with
 TypeScript · Vite · HTML5 Canvas · Web Audio API · Pointer Events · BroadcastChannel · localStorage · PWA (Workbox / vite-plugin-pwa) · Vitest · Playwright · GitHub Actions · GitHub Pages · JetBrains WebStorm · JetBrains Junie
