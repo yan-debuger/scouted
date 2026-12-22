@@ -7,8 +7,8 @@
  *   4. node scripts/make-video.mjs                                      → docs/demo/scouted-demo.mp4
  * Picture: 1920×1080 at 60 fps. Sound: the game's own Web Audio (rendered on the recording's frame clock, cut
  * with the picture), an original bed made from the game's synth voices under the non-gameplay parts, and
- * narration from a local open-source TTS model (Qwen3-TTS via mlx-audio, scripts/tts.py; set TTS_PYTHON to
- * that venv's python; TTS=say falls back to macOS `say`). Bed and game sound duck under the narration; the mix
+ * narration from an open-source text-to-speech model running locally (scripts/tts.py via mlx-audio: one continuous
+ * read cut into lines; set TTS_PYTHON to that venv's python; TTS=say falls back to macOS `say`). Bed and game sound duck under the narration; the mix
  * is levelled to -14 LUFS, -1.5 dBTP. Captions are rendered with the game's fonts in headless Chromium, the
  * JetBrains slide and end card in HyperFrames; ffmpeg cuts, overlays and mixes. Needs FFMPEG (ffmpeg with libx264) or ffmpeg on PATH.
  * FRAMES_DIR: where the recording wrote the game frames (default docs/demo/raw/frames).
@@ -24,7 +24,7 @@ const RAW = join(ROOT, 'docs/demo/raw');
 const WORK = join(ROOT, 'docs/demo/work');
 const OUT = join(ROOT, 'docs/demo/scouted-demo.mp4');
 const FF = process.env.FFMPEG || 'ffmpeg';
-const TTS = process.env.TTS || 'qwen';
+const TTS = process.env.TTS || 'local';
 const TTS_PYTHON = process.env.TTS_PYTHON || 'python3';
 const FRAMES = process.env.FRAMES_DIR || join(RAW, 'frames');
 const FPS = 60;
@@ -82,42 +82,53 @@ const LOCK = oEnd + 0.95;
 
 // ---- Narration (script: docs/video-script.md) ----
 const lines = [
-  { id: 'n1', at: 0.3, text: 'Sixty seconds. Mouse only. Every fan in line leaves with a pro-style scouting card.' },
+  { id: 'n1', at: 0.3, text: 'Sixty seconds. Mouse only. Every fan leaves with a pro-style scouting card.' },
   { id: 'n2', before: at(T.reaction), text: 'One click starts the combine. No tutorial.' },
   { id: 'n3', at: at(T.reaction) + 0.2, text: 'Drill one: reaction. Click the instant it turns blue. Jump the gun, and it costs you.' },
   { id: 'n4', at: at(T.flick) + 0.2, text: 'Drill two: flicks. Fourteen targets, smaller and faster as you go.' },
-  { id: 'n5', at: at(T.track) + 0.2, text: 'Drill three: tracking. Hold on a strafing target. The last stretch speeds up and starts to weave.' },
+  { id: 'n5', at: at(T.track) + 0.2, text: 'Drill three: tracking. Stay on the moving target. Near the end, it speeds up and weaves.' },
   { id: 'n6', at: at(T.results) - 1.5, text: 'Your scouting report.' },
-  { id: 'n6b', at: at(T.results) + 0.7, text: 'A role, a tier, and each drill against an illustrative pro baseline.' },
-  { id: 'n7', at: oSplit + 0.3, text: 'The booth screen updates live as you sign. No server, no Wi-Fi.' },
-  { id: 'n7b', at: oPhone + 0.3, text: 'Scan the code, and the card opens on a phone, with a link to challenge a friend.' },
-  { id: 'n8', at: oReset + 0.3, text: 'Then it resets for the next player. One theme file re-skins it for any event.' },
-  { id: 'n9', at: oJ + 0.3, text: "JetBrains WebStorm's inspector checked every milestone, and Junie, JetBrains' coding agent, built and tested parts of the game." },
-  { id: 'n10', at: LOCK + 0.15, text: 'SCOUTED. Built for the booth.' }
+  { id: 'n6b', at: at(T.results) + 0.7, text: 'A role, a tier, and every drill next to a sample pro baseline.' },
+  { id: 'n7', at: oSplit + 0.3, text: 'The booth screen updates as you sign. No server. No Wi-Fi.' },
+  { id: 'n7b', at: oPhone + 0.3, text: 'Scan the code to take your card with you, and challenge a friend.' },
+  { id: 'n8', at: oReset + 0.3, text: 'Then it resets for the next player. One theme file restyles it for any event.' },
+  { id: 'n9', at: oJ + 0.55, text: "WebStorm's inspector checked every milestone. Junie, the JetBrains coding agent, built and tested parts of the game." },
+  { id: 'n10', at: LOCK + 0.15, text: 'Scouted. Built for the booth.' }
 ];
+/** EBU R128 summary of a file: integrated loudness (LUFS) and true peak (dBFS). */
+const meas = (f) => {
+  const s = spawnSync(FF, ['-hide_banner', '-nostats', '-i', f, '-map', '0:a', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const sum = s.slice(s.lastIndexOf('Summary'));
+  return { I: +/I:\s+(-?[\d.]+) LUFS/.exec(sum)[1], TP: +/Peak:\s+(-?[\d.]+) dBFS/.exec(sum)[1] };
+};
+// One continuous read, cut into lines by scripts/tts.py. TTS_TAKE picks the read; the choice is kept in work/lines.json.
+const TAKE = process.env.TTS_TAKE || '';
 const linesJson = JSON.stringify(lines.map(({ id, text }) => ({ id, text })));
-const cached = existsSync(join(WORK, 'lines.json')) && readFileSync(join(WORK, 'lines.json'), 'utf8') === linesJson && existsSync(join(WORK, 'tts-report.json'));
-if (TTS === 'qwen' && !cached) {
-  writeFileSync(join(WORK, 'lines.json'), linesJson);
-  execFileSync(TTS_PYTHON, [join(ROOT, 'scripts/tts.py'), join(WORK, 'lines.json'), WORK], { stdio: ['ignore', 'ignore', 'inherit'] });
-}
-if (TTS === 'qwen') {
-  const rep = JSON.parse(readFileSync(join(WORK, 'tts-report.json'), 'utf8'));
-  const bad = rep.filter((r) => r.match < 0.9);
-  if (bad.length) throw new Error(`TTS check failed: ${bad.map((r) => `${r.id} (${r.match}) heard "${r.heard}"`).join('; ')}`);
-}
+const LINES = join(WORK, 'lines.json'), REPORT = join(WORK, 'tts-report.json');
+if (TTS !== 'say') {
+  const same = existsSync(LINES) && readFileSync(LINES, 'utf8') === linesJson && existsSync(REPORT);
+  const tts = (...args) => execFileSync(TTS_PYTHON, [join(ROOT, 'scripts/tts.py'), ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
+  if (!same) { writeFileSync(LINES, linesJson); tts(LINES, WORK); }
+  else if (TAKE && String(JSON.parse(readFileSync(REPORT, 'utf8')).take) !== TAKE) tts('cut', LINES, WORK, TAKE);
+  const rep = JSON.parse(readFileSync(REPORT, 'utf8'));
+  if (rep.match < 0.95) throw new Error(`the read dropped or changed words (${rep.match}): "${rep.heard}"`);
+  console.log(`narration take ${rep.take}, pitch spread ${rep.spread_semitones} semitones`);
+} else for (const l of lines) execFileSync('say', ['-v', process.env.VOICE || 'Samantha', '-o', join(WORK, `${l.id}.wav`), '--data-format=LEI16@24000', l.text]);
+// The same voice chain and the same gain for every line, so the read keeps its own dynamics: 5% faster to fit the
+// picture, rumble cut, a little less boxiness, a little more presence, light compression, de-ess.
+const CHAIN = 'aresample=48000,atempo=1.05,highpass=f=75,equalizer=f=320:t=q:w=1.1:g=-2,equalizer=f=3600:t=q:w=0.9:g=1.5,acompressor=threshold=-22dB:ratio=2.5:attack=12:release=160:makeup=1,deesser=i=0.25';
+const DRY = join(WORK, 'narration-dry.wav');
+ff([...lines.flatMap((l) => ['-i', join(WORK, `${l.id}.wav`)]), '-filter_complex', `${lines.map((_, i) => `[${i}:a]`).join('')}concat=n=${lines.length}:v=0:a=1,${CHAIN}[a]`, '-map', '[a]', DRY]);
+const voiceGain = -16 - meas(DRY).I;
 for (const l of lines) {
-  const src = TTS === 'qwen' ? join(WORK, `${l.id}.wav`) : join(WORK, `${l.id}.aiff`), wav = join(WORK, `${l.id}-48k.wav`);
-  if (TTS !== 'qwen') execFileSync('say', ['-v', process.env.VOICE || 'Samantha', '-o', src, l.text]);
-  // trim leading/trailing silence, 48 kHz stereo, broadcast-ish loudness
-  ff(['-i', src, '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-ac', '2', wav]);
-  l.len = durOf(wav);
-  l.file = wav;
+  l.file = join(WORK, `${l.id}-48k.wav`);
+  ff(['-i', join(WORK, `${l.id}.wav`), '-af', `${CHAIN},volume=${voiceGain.toFixed(2)}dB,alimiter=limit=0.8:level=disabled`, '-ar', '48000', '-ac', '2', l.file]);
+  l.len = durOf(l.file);
 }
 let prevEnd = 0;
 for (const l of lines) {
   if (l.before !== undefined) l.at = Math.max(prevEnd + 0.4, l.before - l.len - 0.3);
-  if (l.at < prevEnd + 0.25) { console.warn(`! ${l.id} pushed from ${l.at.toFixed(2)} to ${(prevEnd + 0.25).toFixed(2)}`); l.at = prevEnd + 0.25; }
+  if (l.at < prevEnd + 0.45) { console.warn(`! ${l.id} pushed from ${l.at.toFixed(2)} to ${(prevEnd + 0.45).toFixed(2)}`); l.at = prevEnd + 0.45; }
   prevEnd = l.at + l.len;
   console.log(`${l.id} ${l.at.toFixed(2)}–${prevEnd.toFixed(2)}s`);
 }
@@ -237,12 +248,6 @@ const PIC = join(WORK, 'v4-picture.mp4'), MIX = join(WORK, 'v4-mix.wav');
 ff([...inputs, '-filter_complex', fc.join(';'), '-map', '[vout]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', String(FPS),
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-t', total.toFixed(3), PIC,
   '-map', '[aout]', '-c:a', 'pcm_s24le', '-ar', '48000', '-t', total.toFixed(3), MIX]);
-/** EBU R128 summary of a file: integrated loudness (LUFS) and true peak (dBFS). */
-const meas = (f) => {
-  const s = spawnSync(FF, ['-hide_banner', '-nostats', '-i', f, '-map', '0:a', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
-  const sum = s.slice(s.lastIndexOf('Summary'));
-  return { I: +/I:\s+(-?[\d.]+) LUFS/.exec(sum)[1], TP: +/Peak:\s+(-?[\d.]+) dBFS/.exec(sum)[1] };
-};
 const I0 = meas(MIX).I;
 const gain = -14 - I0;
 ff(['-i', PIC, '-i', MIX, '-filter_complex', `[1:a]volume=${gain.toFixed(2)}dB,alimiter=limit=0.74:attack=1:release=60:level=disabled,aresample=48000[a]`, '-map', '0:v', '-map', '[a]',
