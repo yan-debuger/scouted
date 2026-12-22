@@ -7,7 +7,7 @@ junie --skip-update-check --max-steps=40 --share-anonymous-statistics=false --lo
       --output-format=json --json-output-file=output.json --task="$(cat TASK.md)"
 ```
 
-- **Model:** Junie Lite (`junie-lite/gpt-6-luna`), 19 LLM calls, reported cost $0.00 (free tier). Usage is in `output.json`.
+- **Model:** Junie Lite (`junie-lite/<model>`), 19 LLM calls, reported cost $0.00 (free tier). Usage is in `output.json`. We masked the underlying model ID as `<model>` here and in that file.
 - **Shell commands it ran:** one, `npx vitest run` (see `run.log`).
 - **Files it changed:** one new file, `app/tests/leaderboard.test.ts` (`changes.diff`). No source changes, as instructed.
 
