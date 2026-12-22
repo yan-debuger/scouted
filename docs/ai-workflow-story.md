@@ -1,44 +1,47 @@
-# Two AIs, one human, and an IDE as the referee (draft)
+# What WebStorm and Junie did on SCOUTED
 
-*Draft for the "Best AI-Powered Workflow Story" bonus prize. It covers what actually happened while building SCOUTED, as recorded in the commit history and in `docs/jetbrains-runs/`.*
+SCOUTED is a 60-second, mouse-only aim trainer for esports booths that keeps working with the network off. It runs at https://yan-debuger.github.io/scouted/ and the code is at https://github.com/yan-debuger/scouted. It was built by Yan's Debugger Crew, my multi-agent AI team, and two JetBrains tools had clear roles in it. WebStorm's headless inspector was our independent check on the code, across three passes. Junie took two scoped tasks, a test suite and a gameplay feature, and we merged both. Raw logs, diffs and summaries for every run live under `docs/jetbrains-runs/` and `docs/junie-runs/`.
 
-## The setup
+## WebStorm: an independent check with its own rules
 
-SCOUTED was built by Yan's Debugger Crew, my multi-agent AI team, set up as a small "studio" of AI roles, with one human approving the decisions that matter:
+All of our WebStorm use went through `inspect.sh`, which runs the IDE's full inspection suite without opening a window. We ran WebStorm 2026.3 with the Project Default profile. `scripts/webstorm-inspect.sh` wraps it, keeps the raw JSON and writes a one-page `SUMMARY.md` per pass. Our code was written and tested by an AI agent, so we wanted a check that doesn't share its blind spots.
 
-- **Designer / reviewer (our planning agent):** read the hackathon rules, picked the concept (a 60-second aim combine that ends in a scouting card), wrote the spec and a step-by-step handoff file, and reviews each milestone.
-- **Builder (our coding agent):** turned the handoff into code, tests and docs, and logged every finished step in a shared project log, so the designer could review without reading a chat transcript.
-- **Independent reviewer (JetBrains WebStorm):** ran the IDE's full inspection suite from the command line on every milestone. It is a different tool with different rules, so it catches things the AI that wrote the code does not.
-- **Second coding agent (JetBrains Junie):** given narrow, reviewable tasks from the command line, in a throwaway copy of the repo, with the result checked before it was merged.
-- **Human:** owns accounts, money and final calls: signing in to services, choosing where to deploy, recording and posting the video.
+The first pass (`20261206-0705-baseline`) reported 39 findings. These were worth fixing:
 
-The roles only talk through files in the repo: a handoff document, a running log, test results and inspection reports. Nothing depends on one chat session's memory, so any session can pick the work up cold.
+- `escape()` and `unescape()`, both deprecated, inside the encoder that packs a scouting card into its QR link. We switched to `TextEncoder`/`TextDecoder` with base64url and added unit tests, including one where a non-ASCII name survives the trip from QR link back to card.
+- Two sound methods, `tick()` and `stamp()`, written but never called. We wired them in, so players now hear a count-in tick before each drill and a stamp when their tier lands on the card.
+- Duplicated particle code in `src/core/fx.ts`. It is now one `emit()` shared by `burst()` and `spark()`.
+- Three unused helpers in `src/core/rng.ts` (removed) and several fields that could be `readonly`.
 
-## What made it work
+Those fixes are commit `09b0373`. The third pass came after a round of design changes and found 28 issues. Two kinds were real. New comments had British spellings (the grammar checks expect American English), and the same drill-playing sequence had been copied into two Playwright tests; it is now one `playDrills()` helper in `e2e/play.ts`. One duplicate stayed on purpose: the in-page test bot carries its own copy of the seeded random number generator, because the bot is serialized into the page.
 
-**1. Tests are the gate, not vibes.** Before any polish, the builder wrote a Playwright test that plays the whole booth loop like a visitor would: start, three drills, card, sign, PNG download, phone link, live leaderboard update, auto-reset. Every later change had to keep it green. A soak test plays back-to-back runs to catch memory growth, and an offline test proves the service worker serves the game with the network off. The bot plays from the game's own debug hooks, so the test checks real gameplay, not mocked state.
+On a Vite + TypeScript repo we hit two rough edges. `inspect.sh` won't run while WebStorm is open, so the inspection became a separate command-line step. And every pass flags code that is fine: CSS classes that TypeScript adds at runtime show up as unused selectors, and icon paths in Vite's `public/` folder show up as missing files. They made up most of the 34 findings in the pass right after the fixes. We left them in each `SUMMARY.md` and explained them in `docs/jetbrains-usage.md`, so the archived reports stay unfiltered.
 
-**2. A second opinion from a different kind of tool.** After the prototype, WebStorm's headless inspector ran on the code. It flagged a deprecated `escape`/`unescape` pair hiding in the QR code encoder, duplicated particle code, fields that should be `readonly`, and two sound effects that had been written but never wired in. The builder fixed all of them in one commit (`09b0373`), added tests for the encoder (including non-ASCII text), and re-ran the inspector to archive the before/after. Two kinds of WebStorm findings were false positives (CSS classes added at runtime, files in Vite's `public/` folder). We kept them in the report and explained them instead of hiding them.
+## Junie: two scoped tasks, both merged
 
-**3. A fresh reviewer with no stake in the code.** After the polish pass, the builder handed the source to a separate AI agent with no context except the files and a list of things to look for (state-machine bugs, timing, multi-window races, all-day booth stability). It found eight real bugs the tests had not: pressing Enter on the card started a run for nobody, an entry could vanish if browser storage was full, a player signing their card just after midnight lost their name, clicks under 100 ms were credited as an "elite" reaction instead of a guess, and a mouse button released outside the window could stay "held" for the next player. All were fixed in one commit (`2066b9a`), and the Enter bug got a regression test.
+We ran Junie CLI 26.11.4, signed in with a JetBrains account on the free Junie Lite tier. Each run folder holds the task text, the console log, JSON output with token usage, the diff and our review.
 
-**4. Agents hand each other small, checkable jobs.** Junie got one precise task: write unit tests for the offline leaderboard without touching the source. It ran headless with a step limit in a throwaway git worktree, ran the test suite once to check itself, and finished with 19 model calls on the free tier. The builder read the tests, found them sound, and merged them unchanged. The task, log, token usage, diff and review are all archived in `docs/junie-runs/`.
+**Task 1: a test suite for the offline leaderboard** (`docs/junie-runs/20261206-0840-leaderboard-tests/`). The task listed six behaviors to cover, said not to change anything in `src/`, and said to describe any bug it found instead of fixing it. Junie read our two existing test files first and followed their patterns. It wrote six tests in a new `tests/leaderboard.test.ts`, stubbing `localStorage`, `window` and `BroadcastChannel` and faking the clock. Then it ran `npx vitest run` once: 19 tests passed across the repo, 6 of them new. It reported no bugs, in 19 model calls at a reported cost of $0.00. One of the new tests covers full browser storage, where an earlier code review had caught the leaderboard dropping entries (fixed in `2066b9a`).
 
-**5. Bots for timing, humans for the rest.** An LLM agent clicking through a browser takes seconds per action, so it can't playtest a reaction game. The human playtested once, and that run surfaced a problem: playing in a small window, they held the button through the tracking drill and scored 2 %. Automated runs could not reproduce a lost hold, so the game now makes the state visible: it says "NOT FIRING" whenever the button is up and records how long it was held. After that, playtesting moved to simulated players: an in-page bot with human-like reaction times, Fitts'-law flicks with scatter and corrections, and lagged tracking, at four skill levels and three screen sizes. It showed the tracking drill was too easy (the average simulated player spent 68–76 % on target), and the drill was made harder. The human's time is kept for what only a human can do: accounts, sign-ins and final calls.
+**Task 2: a gameplay feature** (`docs/junie-runs/20261206-1015-track-lock-feedback/`). A review of our demo said the tracking drill gives no feedback when you slip off the target. We turned that into a tight spec: a pure helper `lockBroke()` with exact thresholds (locked for at least 300 ms, at least 400 ms since the last effect), a burst of 8 particles, a new `slip()` sound quieter than `miss()`, a 180 ms flare-colored stutter on the tracer, and unit tests. Only three files were allowed to change.
 
-**6. The log is the memory.** Every step ends with one dated line in the project log: what was built, what was decided, what is waiting on the human. When a decision would change the game (for example, asking for initials *after* the run instead of before it), the builder wrote it down and left it for the designer to confirm.
+The log shows Junie wrote `tests/track.test.ts`, with six tests, before it touched the game code. Then it changed `track.ts` and `audio.ts`, ran the type check and the full suite (25 tests passing across the repo, the 6 new ones included), and ran `git diff` to look over its own work. As the spec asked, it read the previous lock state and streak before they were overwritten, which our review called the subtle part. It used 30 model calls, again $0.00.
 
-**7. Honest numbers.** The card compares players with a "pro baseline". No real player data was available, so the baseline is illustrative and the card says so in print. The methodology doc lists every scoring curve, and they are unit-tested.
+We used the same method both times. Each task was one scoped job with a list of the files Junie could touch and the exact commands that had to pass before it stopped; the test task also said what to do if it found a bug. In non-interactive mode Junie runs shell commands without asking, so it worked in a throwaway git worktree with a step cap (40 steps, then 50). We read each diff before merging. Task 1 went in unchanged (`d03f4db`). Task 2 needed only a doc comment and a final newline (`50fc4c7`).
 
-*A note on the git history:* the first eight commits all show 07:41 on 2026-12-06. They were made earlier that morning under a placeholder identity and re-authored to the GitHub account just before the first push, which reset their timestamps. The order and content are unchanged, and the project log kept the original times (06:34 for the prototype to 07:18 for the review fixes).
+## Who did what
 
-## Results so far
+- **Planning agent:** picked the concept, wrote the spec and the handoff file, and reviewed each milestone.
+- **Coding agent:** wrote most of the code, tests and docs, ran WebStorm and Junie, and reviewed Junie's diffs before merging.
+- **Review agent**, running on a different model: reviewed the demo video and the visuals, and suggested the tracking feedback that became Junie's second task. A separate agent with no prior context reviewed the code and found eight bugs (`2066b9a`).
+- **Yan (human lead):** signed in to GitHub, Devpost and the JetBrains account Junie runs on, made the final calls, and is responsible for this submission.
 
-- A playable, offline-capable booth game with a second-screen leaderboard, built and tested in one working session.
-- 34 unit tests (twelve of them written by Junie), 5 end-to-end tests in the default suite (the full booth loop, offline, trackpad mode, challenge link and more) plus opt-in soak, layout and recording specs, a simulated playtest across skill levels and screen sizes, and automated screenshots.
-- A demo video played by the same Playwright bot with the network switched off. The page's clock is stepped exactly 1/60 s per captured frame, so the 60 fps footage has no dropped frames, and the game's own Web Audio is rendered on the same clock, so every sound lands on its frame. It is edited by script: narration from a local TTS model checked by speech recognition, an original music bed built from the game's synth voices, and a HyperFrames end card.
-- Three archived WebStorm inspection runs and two archived Junie runs.
+The demo video was recorded by a script while a bot played, and our play-testing numbers come from simulated players (details in `docs/playtest-sim.md`).
 
-## Still to come (will be updated honestly)
+## Where it ended up
 
-- Playtests with real people at a booth, to tune the difficulty curve and decide on the open questions in `docs/playtest-sim.md`.
+- 37 unit tests, 12 of them written by Junie (6 per task).
+- 5 end-to-end tests in the default Playwright suite, including the full booth loop and offline play, plus opt-in specs for layouts, playtests, screenshots and recording.
+- Three WebStorm inspection passes and two Junie runs, each archived with its raw output.
+
+To repeat an inspection, run `scripts/webstorm-inspect.sh <label>` with WebStorm installed and closed. The exact command for each Junie run is in its `REVIEW.md`.
